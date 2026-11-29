@@ -111,14 +111,14 @@ class PanasonicClimate(CoordinatorEntity, ClimateEntity):
 
         data[ATTR_CURRENT_TEMPERATURE] = show_temp(
                 self.hass,
-                self.current_temperature,
-                self.temperature_unit,
+                self.native_current_temperature,
+                self.native_temperature_unit,
                 self.precision,
                 )
         data[ATTR_TEMPERATURE] = show_temp(
                 self.hass,
-                self.target_temperature,
-                self.temperature_unit,
+                self.native_target_temperature,
+                self.native_temperature_unit,
                 self.precision,
                 )
 
@@ -137,13 +137,13 @@ class PanasonicClimate(CoordinatorEntity, ClimateEntity):
         data[ATTR_MAX_TEMP] = show_temp(
                 self.hass,
                 self.max_temp,
-                self.temperature_unit,
+                self.native_temperature_unit,
                 self.precision,
                 )
         data[ATTR_MIN_TEMP] = show_temp(
                 self.hass,
                 self.min_temp,
-                self.temperature_unit,
+                self.native_temperature_unit,
                 self.precision,
                 )
         data[ATTR_TARGET_TEMP_STEP] = self.target_temperature_step
@@ -174,17 +174,17 @@ class PanasonicClimate(CoordinatorEntity, ClimateEntity):
         )
 
     @property
-    def temperature_unit(self):
+    def native_temperature_unit(self):
         """Return the unit of measurement which this thermostat uses."""
         return UnitOfTemperature.CELSIUS
 
     @property
-    def current_temperature(self):
+    def native_current_temperature(self):
         """Return the current temperature."""
         return self._api.get_inside_temperature()
 
     @property
-    def target_temperature(self):
+    def native_target_temperature(self):
         """Return the temperature we try to reach."""
         if self.device_type == 1:#AC
             return self._api.get_target_temperature()
