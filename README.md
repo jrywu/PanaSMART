@@ -1,4 +1,4 @@
-[![Marketplace](https://img.shields.io/badge/Marketplace-Custom-41BDF5.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jrywu&repository=PanaSMART&category=integration)
+﻿[![Marketplace](https://img.shields.io/badge/Marketplace-Custom-41BDF5.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jrywu&repository=PanaSMART&category=integration)
 [![版本](https://img.shields.io/github/manifest-json/v/jrywu/PanaSMART?filename=custom_components%2Fpanasmart%2Fmanifest.json&label=%E7%89%88%E6%9C%AC)](https://github.com/jrywu/PanaSMART)
 [![驗證](https://github.com/jrywu/PanaSMART/actions/workflows/validate.yml/badge.svg)](https://github.com/jrywu/PanaSMART/actions/workflows/validate.yml)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.3%2B-18BCF2.svg?logo=home-assistant&logoColor=white)](https://www.home-assistant.io/)
@@ -41,9 +41,9 @@ Home Assistant 的 Panasonic Smart App（IoT TW）整合套件，本地控制家
 
 # 附錄
 
-### 支援的裝置
+### 支援的家電
 
-| 裝置類型 | 實體類型 | 實測機型 |
+| 家電類型 | 實體類型 | 實測機型 |
 | ------- | ------- | ------- |
 | 冷氣 | climate、sensor、switch、select、number、button | CS-UJ22BA2、CS-UJ36BA2、CS-UJ71BA2 |
 | 除濕機 | humidifier、fan、sensor、binary_sensor、switch、select | F-Y24EX、F-YV34NNK |

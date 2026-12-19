@@ -1,4 +1,4 @@
-[![Marketplace](https://img.shields.io/badge/Marketplace-Custom-41BDF5.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jrywu&repository=PanaSMART&category=integration)
+﻿[![Marketplace](https://img.shields.io/badge/Marketplace-Custom-41BDF5.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jrywu&repository=PanaSMART&category=integration)
 [![Version](https://img.shields.io/github/manifest-json/v/jrywu/PanaSMART?filename=custom_components%2Fpanasmart%2Fmanifest.json)](https://github.com/jrywu/PanaSMART)
 [![Validate](https://github.com/jrywu/PanaSMART/actions/workflows/validate.yml/badge.svg)](https://github.com/jrywu/PanaSMART/actions/workflows/validate.yml)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.3%2B-18BCF2.svg?logo=home-assistant&logoColor=white)](https://www.home-assistant.io/)
@@ -41,9 +41,9 @@ Copy `custom_components/panasmart` into your `custom_components/`.
 
 # Appendix
 
-### Supported devices
+### Supported appliances
 
-| Device type | Entity types | Tested on |
+| Appliance type | Entity types | Tested on |
 | ----------- | ------------ | --------- |
 | Air conditioner | climate, sensor, switch, select, number, button | CS-UJ22BA2, CS-UJ36BA2, CS-UJ71BA2 |
 | Dehumidifier | humidifier, fan, sensor, binary_sensor, switch, select | F-Y24EX, F-YV34NNK |
