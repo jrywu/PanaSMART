@@ -44,6 +44,7 @@ WRITE_GAP = 0.15
 READ_ALL_CACHE_SECONDS = 2.0
 # Wait before reading a written value back.
 VERIFY_DELAY = 1.5
+MAX_RESPONSE = 16384
 
 _RET_RE = re.compile(r'<RetSaanetValue>\s*([0-9A-Fa-f]*)\s*</RetSaanetValue>')
 
@@ -70,7 +71,11 @@ def make_frame(device_type: int, service: int, value: int, write: bool = False) 
     """Build a 6-byte TaiSEIA request frame."""
     if write:
         service |= WRITE_FLAG
-    body = bytes([6, device_type & 0xFF, service & 0xFF, (value >> 8) & 0xFF, value & 0xFF])
+    if not 0 <= value <= 0xFFFF:
+        raise ValueError(f'value {value} does not fit in 16 bits')
+    if not 0 <= device_type <= 0xFF or not 0 <= service <= 0xFF:
+        raise ValueError('device type and service must fit in a byte')
+    body = bytes([6, device_type, service, (value >> 8) & 0xFF, value & 0xFF])
     return body + bytes([checksum(body)])
 
 
@@ -102,16 +107,37 @@ def build_request(host: str, frame: bytes) -> bytes:
     return head.encode() + body
 
 
+def _split_head(raw: bytes):
+    """Split at the first blank line, whichever line end it uses.
+    Returns (head, body), or None when the headers aren't complete."""
+    found = [(raw.find(sep), sep) for sep in (b'\r\n\r\n', b'\n\n')]
+    found = [(idx, sep) for idx, sep in found if idx >= 0]
+    if not found:
+        return None
+    idx, sep = min(found)
+    return raw[:idx], raw[idx + len(sep):]
+
+
+def response_complete(raw: bytes) -> bool:
+    """True once raw holds a whole HTTP response with a Content-Length body,
+    or a whole SOAP envelope. Without either, the server's close ends it."""
+    parts = _split_head(raw)
+    if parts is None:
+        return False
+    head, body = parts[0].lower(), parts[1]
+    match = re.search(rb'content-length:\s*(\d+)', head)
+    if match:
+        return len(body) >= int(match.group(1))
+    return b'</s:envelope>' in body.lower()
+
+
 def split_http(raw: bytes):
     """Split a raw HTTP response into (status, body). Accepts LF or CRLF line ends
     and chunked bodies. Returns (None, b'') when it isn't HTTP."""
-    for sep in (b'\r\n\r\n', b'\n\n'):
-        idx = raw.find(sep)
-        if idx >= 0:
-            head, body = raw[:idx], raw[idx + len(sep):]
-            break
-    else:
+    parts = _split_head(raw)
+    if parts is None:
         return None, b''
+    head, body = parts
     lines = head.replace(b'\r\n', b'\n').split(b'\n')
     parts = lines[0].split()
     if len(parts) < 2 or not parts[0].startswith(b'HTTP/'):
@@ -262,13 +288,27 @@ class LocalModule:
         try:
             writer.write(request)
             await writer.drain()
-            return await asyncio.wait_for(reader.read(), REPLY_TIMEOUT)
+            return await asyncio.wait_for(self._read_response(reader), REPLY_TIMEOUT)
         finally:
             writer.close()
             try:
                 await writer.wait_closed()
             except Exception:  # pylint: disable=broad-except
                 pass
+
+    @staticmethod
+    async def _read_response(reader) -> bytes:
+        """Read until the response is complete or the server closes, so a
+        module that keeps the connection open doesn't cost a timeout."""
+        raw = b''
+        while len(raw) < MAX_RESPONSE:
+            chunk = await reader.read(4096)
+            if not chunk:
+                break
+            raw += chunk
+            if response_complete(raw):
+                break
+        return raw
 
     async def request(self, frame: bytes, gap: float = REQUEST_GAP) -> bytes:
         """Send one frame and return the answer frame."""
@@ -316,7 +356,13 @@ class LocalModule:
             if not verify:
                 return True
             await asyncio.sleep(VERIFY_DELAY)
-            states = await self.read_all(max_age=0)
+            try:
+                states = await self.read_all(max_age=0)
+            except LocalError as err:
+                # The module accepted the frame; don't let a failed read-back
+                # send the command a second time through the cloud.
+                _LOGGER.debug('%s: could not read back code 0x%02X: %s', self.host, code, err)
+                return True
             if code not in states or states[code] == value:
                 return True
             _LOGGER.debug('%s: code 0x%02X is %s after writing %s (attempt %d)',

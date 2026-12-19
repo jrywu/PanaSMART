@@ -12,6 +12,9 @@ import logging
 from .PanasonicAppliance import PanasonicAppliance
 from .local import LocalModule, LocalError
 
+# Codes the appliance code asks for but never reads; a module may not report them.
+LOCAL_OPTIONAL_CODES = (0x50,)
+
 _LOGGER = logging.getLogger(__name__)
 
 PANASMARTHOST = 'ems2.panasonic.com.tw'
@@ -388,6 +391,13 @@ class core:
         except LocalError as err:
             _LOGGER.debug('%s: local read failed, using the cloud: %s',
                           device.get('NickName'), err)
+            return None
+        missing = [c for c in commands if c not in states and c not in LOCAL_OPTIONAL_CODES]
+        if missing:
+            # The appliance code parses every code it asks for, so a reply
+            # without one would break it: let the cloud answer instead.
+            _LOGGER.debug('%s: module lacks codes %s, using the cloud',
+                          device.get('NickName'), ['0x%02X' % c for c in missing])
             return None
         info = []
         for command in commands:
