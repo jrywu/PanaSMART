@@ -115,3 +115,23 @@ async def test_traditional_chinese_names(hass):
     assert name("attr_inside_temperature") == "LivingRoom 室內溫度"
     assert name("filter_alert") == "LivingRoom 濾網清洗通知"
     assert name("display") == "LivingRoom 顯示"
+
+
+async def test_temperature_is_rounded(hass):
+    api, _ = make_api()
+    entry = MockConfigEntry(domain=DOMAIN, data={"mode": "local"},
+                            options={"control": "lan"}, unique_id="local")
+    entry.add_to_hass(hass)
+    with patch("custom_components.panasmart.PanaSmart", return_value=api):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    ids = {e.unique_id: e.entity_id for e in
+           er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)}
+    gid = api.appliances[0].get_id()
+    from custom_components.panasmart.sensor import PanasonicClimateSensor
+    ent = next(e for e in hass.data["entity_components"]["sensor"].entities
+               if e.entity_id == ids[f"{gid}.attr_inside_temperature"])
+    assert isinstance(ent, PanasonicClimateSensor)
+    ent.buffer_inside_temp[:] = [20.0, 21.0]
+    value = ent.get("attr_inside_temperature")
+    assert value == round(value, 1)

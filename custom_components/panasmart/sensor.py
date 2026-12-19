@@ -114,18 +114,22 @@ class PanasonicClimateSensor(CoordinatorEntity, Entity):
 
         if key == ATTR_INSIDE_TEMPERATURE:
             value = self._api.get_inside_temperature()
+            if value is None:
+                return None
             self.buffer_inside_temp.append(value)
             if AVERAGE_TIMES > 0:
                 if len(self.buffer_inside_temp) > AVERAGE_TIMES:
                     del self.buffer_inside_temp[0]
-                value = sum(self.buffer_inside_temp) / len(self.buffer_inside_temp)
+                value = round(sum(self.buffer_inside_temp) / len(self.buffer_inside_temp), 1)
         elif key == ATTR_OUTSIDE_TEMPERATURE:
             value = self._api.get_outside_temperature()
+            if value is None:
+                return None
             self.buffer_outside_temp.append(value)
             if AVERAGE_TIMES > 0:
                 if len(self.buffer_outside_temp) > AVERAGE_TIMES:
                     del self.buffer_outside_temp[0]
-                value = sum(self.buffer_outside_temp) / len(self.buffer_outside_temp)
+                value = round(sum(self.buffer_outside_temp) / len(self.buffer_outside_temp), 1)
         elif key == ATTR_TARGET_TEMPERATURE:
             value = self._api.get_target_temperature()
         elif key == ATTR_CURRENT_HUMIDITY:
