@@ -43,6 +43,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 
 class PanasonicBinarySensor(CoordinatorEntity, BinarySensorEntity):
+    _attr_has_entity_name = True
     """Representation of a Binary Sensor."""
 
     def __init__(self, coordinator, api, sensor_type, name=None)->None:
@@ -56,7 +57,7 @@ class PanasonicBinarySensor(CoordinatorEntity, BinarySensorEntity):
             self._sensor = BINARY_SENSOR_TYPES.get(sensor_type)
         if name is None:
             name = self._api.get_name()
-        self._name = "{} {}".format(name, self._sensor[CONF_NAME])
+        self._name = self._sensor[CONF_NAME]
         self._id = "{}.{}".format(api.get_id(), sensor_type)
         self._device_attribute = sensor_type
 

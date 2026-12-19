@@ -60,6 +60,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 
 class PanasonicDehumidifier(CoordinatorEntity, HumidifierEntity):
+    _attr_has_entity_name = True
     """Representation of a Panasonic dehumidifier."""
 
     def __init__(self, coordinator, api):
@@ -82,8 +83,8 @@ class PanasonicDehumidifier(CoordinatorEntity, HumidifierEntity):
 
     @property
     def name(self):
-        """Return the name of the thermostat, if any."""
-        return self._api.get_name()
+        """The main entity takes the device's name."""
+        return None
 
     @property
     def unique_id(self):

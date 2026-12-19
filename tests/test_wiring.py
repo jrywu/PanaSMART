@@ -242,3 +242,18 @@ def test_maintain_local_rescans_only_every_ten_minutes(monkeypatch):
     api._last_local_scan -= libapi.LOCAL_RESCAN_SECONDS + 1
     assert asyncio.run(api.async_maintain_local())
     assert calls == [True, False]
+
+
+def test_entities_follow_has_entity_name_convention():
+    from types import SimpleNamespace
+    from custom_components.panasonic_smart_app import (
+        sensor as sensor_mod, binary_sensor as bs_mod, humidifier as hum_mod, fan as fan_mod)
+    c, living = make('02a0b0000003', 'DehumiLiving')
+    coord = SimpleNamespace(data={'appliances': {living.get_id(): living}},
+                            last_update_success=True,
+                            async_add_listener=lambda *a, **k: (lambda: None))
+    energy = sensor_mod.PanasonicEnergyMeterSensor(coord, living)
+    assert energy.has_entity_name and energy.name == 'Energy'
+    for cls in (hum_mod.PanasonicDehumidifier, fan_mod.PanasonicDehumidifierFan,
+                sensor_mod.PanasonicClimateSensor, bs_mod.PanasonicBinarySensor):
+        assert cls._attr_has_entity_name

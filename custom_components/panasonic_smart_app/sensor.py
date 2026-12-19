@@ -62,6 +62,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 
 class PanasonicClimateSensor(CoordinatorEntity, Entity):
+    _attr_has_entity_name = True
     """Representation of a Sensor."""
 
     def __init__(self, coordinator, api, monitored_state, units:UnitSystem, name=None)->None:
@@ -75,7 +76,7 @@ class PanasonicClimateSensor(CoordinatorEntity, Entity):
             self._sensor = DEHUMI_SENSOR_TYPES.get(monitored_state)
         if name is None:
             name = self._api.get_name()
-        self._name = "{} {}".format(name, self._sensor[CONF_NAME])
+        self._name = self._sensor[CONF_NAME]
         self._id = "{}.{}".format(api.get_id(), monitored_state)
         self._device_attribute = monitored_state
 
@@ -172,13 +173,14 @@ class PanasonicClimateSensor(CoordinatorEntity, Entity):
 
 
 class PanasonicEnergyMeterSensor(CoordinatorEntity, RestoreSensor):
+    _attr_has_entity_name = True
     """Representation of a Panasonic energy meter sensor."""
 
     def __init__(self, coordinator, api)->None:
         """Initialize the energy meter sensor."""
         super().__init__(coordinator)
         self._appliance_id = api.get_id()
-        self._name = "{} Energy Meter".format(api.get_name())
+        self._name = "Energy"
         self._id = "{}.energy_kwh".format(api.get_id())
 
     @property
