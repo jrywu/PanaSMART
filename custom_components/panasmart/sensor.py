@@ -14,6 +14,9 @@ from homeassistant.util.unit_system import UnitSystem
 from homeassistant.components.climate.const import (
      ATTR_CURRENT_HUMIDITY)
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.components.sensor import SensorEntity, SensorStateClass as _StateClass
+
+from .entity_feature import PanasonicFeatureEntity, feature_entities
 
 from .const import (
     DATA_COORDINATOR,
@@ -58,6 +61,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             entities.extend([
                 PanasonicClimateSensor(coordinator, appliance, sensor, hass.config.units)
                 for sensor in sensor_type])
+    entities.extend(feature_entities(hass, entry, 'sensor', PanasonicFeatureSensor))
     async_add_entities(entities)
 
 
@@ -267,3 +271,18 @@ class PanasonicEnergyMeterSensor(CoordinatorEntity, RestoreSensor):
             "model": self._api.get_model(),
             "sw_version": "0.0",
         }
+
+
+class PanasonicFeatureSensor(PanasonicFeatureEntity, SensorEntity):
+    """A read-only feature value (power, current, error code, ...)."""
+
+    def __init__(self, coordinator, appliance, feature):
+        super().__init__(coordinator, appliance, feature)
+        self._attr_native_unit_of_measurement = feature.unit
+        if feature.device_class:
+            self._attr_device_class = SensorDeviceClass(feature.device_class)
+            self._attr_state_class = _StateClass.MEASUREMENT
+
+    @property
+    def native_value(self):
+        return self._value

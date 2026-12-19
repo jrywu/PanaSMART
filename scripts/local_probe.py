@@ -13,7 +13,7 @@ import importlib.util
 import pathlib
 import sys
 
-PKG = pathlib.Path(__file__).resolve().parents[1] / 'custom_components/panasonic_smart_app/panasonic_iot_tw_api'
+PKG = pathlib.Path(__file__).resolve().parents[1] / 'custom_components/panasmart/panasonic_iot_tw_api'
 
 _spec = importlib.util.spec_from_file_location('pn_local', PKG / 'local.py')
 local = importlib.util.module_from_spec(_spec)

@@ -25,7 +25,7 @@ Entity fan.<name> does not support action fan.turn_off.
 
 ## Root Cause
 
-In `custom_components/panasonic_smart_app/fan.py`, the dehumidifier fan entity currently sets:
+In `custom_components/panasmart/fan.py`, the dehumidifier fan entity currently sets:
 
 ```python
 self._supported_features = FanEntityFeature.PRESET_MODE
@@ -48,7 +48,7 @@ The physical Panasonic dehumidifier does not have an independently powered fan s
 
 Wire the dehumidifier fan entity's power actions to the dehumidifier appliance power.
 
-Update `PanasonicDehumidifierFan` in `custom_components/panasonic_smart_app/fan.py`:
+Update `PanasonicDehumidifierFan` in `custom_components/panasmart/fan.py`:
 
 ```python
 self._supported_features = (
@@ -102,7 +102,7 @@ async def async_set_preset_mode(self, preset_mode):
 Run static compile checks:
 
 ```bash
-python -m py_compile custom_components/panasonic_smart_app/fan.py
+python -m py_compile custom_components/panasmart/fan.py
 ```
 
 Manual Home Assistant checks:

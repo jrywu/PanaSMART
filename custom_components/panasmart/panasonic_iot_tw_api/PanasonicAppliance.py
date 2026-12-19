@@ -5,6 +5,7 @@ import datetime
 
 from .energy import EnergyMeter, SOURCE_LOCAL, counter_service
 from .local import LocalError
+from . import features as feat
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -61,6 +62,10 @@ class PanasonicAppliance:
         self.target_humidity = 60
         self.energy = EnergyMeter()
         self.energy_cloud_time = None
+        # REGISTER services from the module, once known (None: not asked).
+        self.register_services = None
+        self._register_tried = False
+        self.feature_values = {}
         self.power_log_raw = None
         self.ac_operation_mode_list = \
             ['cool', 'dry', 'fan', 'auto', 'heat']
@@ -205,6 +210,117 @@ class PanasonicAppliance:
     def get_humidity_max(self):
         """Return list of supported maximum target humidity."""
         return self.humidity_max
+
+    # ---- extra features (sleep, ECONAVI, filter alert, ...) ----------------
+
+    def set_register(self, register):
+        """Remember a REGISTER answer ({'services': ...}) from the module."""
+        if register and register.get('services') is not None:
+            self.register_services = register['services']
+
+    async def async_load_register(self):
+        """Ask the module for its REGISTER answer once. True when known."""
+        if self.register_services is not None:
+            return True
+        module = self.core.get_local_module(self.device)
+        if module is None:
+            return False
+        self._register_tried = True
+        try:
+            self.set_register(await module.register())
+        except LocalError as err:
+            _LOGGER.debug("%s: REGISTER failed: %s", self.name, err)
+        return self.register_services is not None
+
+    def get_features(self):
+        """The Feature objects this appliance has (see features.py)."""
+        return feat.available_features(
+            self.type, self.register_services, self.device.get('CommandList'))
+
+    def get_feature(self, key):
+        """The Feature with this key, or None. A key can be on two
+        features of one service (filter alert and filter reset): the one
+        that reads comes first."""
+        for feature in self.get_features():
+            if feature.key == key:
+                return feature
+        return None
+
+    def _service(self, feature):
+        if self.register_services is None:
+            return None
+        return self.register_services.get(feature.code)
+
+    def get_feature_options(self, feature):
+        """[(raw, label)] for a select feature."""
+        return feat.select_options(feature, self._service(feature),
+                                   self.device.get('CommandList'))
+
+    def get_feature_range(self, feature):
+        """(min, max) for a number feature."""
+        return feat.number_range(feature, self._service(feature))
+
+    def get_feature_value(self, feature):
+        """Decoded value (bool, number or raw option), or None."""
+        return feat.decode(feature, self.feature_values.get(feature.code))
+
+    def get_feature_raw(self, feature):
+        return self.feature_values.get(feature.code)
+
+    async def async_update_features(self):
+        """Read every feature service (one read-all on the LAN)."""
+        if self.register_services is None and not self._register_tried:
+            await self.async_load_register()
+        codes = sorted({f.code for f in self.get_features()
+                        if f.platform != feat.BUTTON})
+        if not codes:
+            return True
+        module = self.core.get_local_module(self.device)
+        if module is not None:
+            # On the LAN, never fall back to the cloud for extras: the
+            # module's read-all is all there is, and it is polled often.
+            try:
+                states = await module.read_all()
+            except LocalError as err:
+                _LOGGER.debug("%s: feature read failed: %s", self.name, err)
+                return False
+            for code in codes:
+                if states.get(code) is None:
+                    self.feature_values.pop(code, None)
+                else:
+                    self.feature_values[code] = int(states[code])
+            return True
+        info = await self.core.device_status(self.device, codes)
+        if not info:
+            return False
+        for item in info:
+            try:
+                code = int(str(item.get('CommandType')), 16)
+            except (TypeError, ValueError):
+                continue
+            status = item.get('status')
+            if status is None:
+                self.feature_values.pop(code, None)
+                continue
+            try:
+                self.feature_values[code] = int(status)
+            except (TypeError, ValueError):
+                continue
+        return True
+
+    async def async_set_feature(self, feature, value=None):
+        """Write a feature (value is what get_feature_value returns; ignored
+        for buttons). True when the appliance accepted it."""
+        if isinstance(feature, str):
+            feature = next((f for f in self.get_features()
+                            if f.key == feature and f.needs_write), None)
+        if feature is None or not feature.needs_write:
+            raise ValueError("feature can't be written")
+        raw = feat.encode(feature, value)
+        ok = await self.core.device_control(self.device, feature.code, raw)
+        if ok:
+            self.feature_values[feature.code] = raw
+        return ok
 
     def get_model(self):
         """Return the appliance model info."""
@@ -429,6 +545,10 @@ class PanasonicAppliance:
                     _LOGGER.debug(self.get_status())
                 _LOGGER.debug(
                     "%s:async_update():%s", self.name, json.dumps(self.get_status()))
+        try:
+            await self.async_update_features()
+        except Exception as err:  # noqa: BLE001 - extras must not break the update
+            _LOGGER.debug("%s: feature update failed: %s", self.name, err)
         return True
 
     def get_status(self):
@@ -579,7 +699,7 @@ class PanasonicAppliance:
 
     async def set_preset_mode(self, command):
         """Set preset mode."""
-        _LOGGER.debug("panasonic_ac_saa4.set_preset_mode() mode=%s", command)
+        _LOGGER.debug("set_preset_mode() mode=%s", command)
         # Update current preset and operation mode .
         await self.async_update_operation_mode()
         if not command == self.preset_mode:
@@ -595,7 +715,7 @@ class PanasonicAppliance:
 
     async def set_operation_mode(self, command):
         """Set operation mode."""
-        _LOGGER.debug("panasonic_ac_saa4.set_operation_mode() mode=%s", command)
+        _LOGGER.debug("set_operation_mode() mode=%s", command)
         # Update current operation mode first.
         await self.async_update_operation_mode()
         if not command == self.operation_mode:
@@ -720,7 +840,7 @@ class PanasonicAppliance:
             humi = int(humidity)
         humi = 5 * round(humi/5) #round to multiples of 5
         humi_index = self.humidity_mode_list.index(str(humi)+'%')
-        _LOGGER.debug("panasonic_ac_saa4.set_target_humidity() humidity=%s, index = %d", humi, humi_index)
+        _LOGGER.debug("set_target_humidity() humidity=%s, index = %d", humi, humi_index)
         await self.core.device_control(self.device, 4, humi_index)
         await self.async_update_humidity()
         return self.target_humidity

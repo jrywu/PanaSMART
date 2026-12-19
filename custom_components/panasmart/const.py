@@ -22,7 +22,7 @@ from homeassistant.const import (
     ATTR_TEMPERATURE,  STATE_OFF)
 import logging
 
-DOMAIN = 'panasonic_smart_app'
+DOMAIN = 'panasmart'
 DATA_API = 'api'
 DATA_COORDINATOR = 'coordinator'
 STATUS_UPDATE_INTERVAL = timedelta(minutes=5)

@@ -541,7 +541,7 @@ Add `PanasonicEnergyMeterSensor` in `sensor.py`.
 - Static checks:
 
 ```bash
-python -m py_compile custom_components/panasonic_smart_app/__init__.py custom_components/panasonic_smart_app/sensor.py custom_components/panasonic_smart_app/panasonic_iot_tw_api/core.py custom_components/panasonic_smart_app/panasonic_iot_tw_api/PanasonicAppliance.py
+python -m py_compile custom_components/panasmart/__init__.py custom_components/panasmart/sensor.py custom_components/panasmart/panasonic_iot_tw_api/core.py custom_components/panasmart/panasonic_iot_tw_api/PanasonicAppliance.py
 ```
 
 - API checks:

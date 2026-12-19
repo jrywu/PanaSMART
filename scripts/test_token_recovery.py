@@ -23,7 +23,7 @@ import time
 import types
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(REPO_ROOT, 'custom_components', 'panasonic_smart_app'))
+sys.path.insert(0, os.path.join(REPO_ROOT, 'custom_components', 'panasmart'))
 
 
 def install_stubs():

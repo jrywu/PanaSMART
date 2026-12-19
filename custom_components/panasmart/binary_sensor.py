@@ -5,6 +5,9 @@ from homeassistant.const import (
     CONF_ICON, CONF_NAME, CONF_TYPE, CONF_DEVICE_CLASS)
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.components.binary_sensor import BinarySensorDeviceClass
+
+from .entity_feature import PanasonicFeatureEntity, feature_entities
 
 from .const import (
     DATA_COORDINATOR,
@@ -39,6 +42,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             entities.extend([
                 PanasonicBinarySensor(coordinator, appliance, sensor)
                 for sensor in sensor_type])
+    entities.extend(feature_entities(hass, entry, 'binary_sensor', PanasonicFeatureBinarySensor))
     async_add_entities(entities)
 
 
@@ -116,3 +120,16 @@ class PanasonicBinarySensor(CoordinatorEntity, BinarySensorEntity):
             "model": self._api.get_model(),
             "sw_version": "0.0",
         }
+
+
+class PanasonicFeatureBinarySensor(PanasonicFeatureEntity, BinarySensorEntity):
+    """A feature flag (filter needs cleaning, ...)."""
+
+    def __init__(self, coordinator, appliance, feature):
+        super().__init__(coordinator, appliance, feature)
+        if feature.device_class:
+            self._attr_device_class = BinarySensorDeviceClass(feature.device_class)
+
+    @property
+    def is_on(self):
+        return self._value

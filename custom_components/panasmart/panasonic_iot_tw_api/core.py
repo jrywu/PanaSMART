@@ -131,6 +131,8 @@ class core:
         self.cptoken_path = os.path.join(tempfile.gettempdir(), 'cptoken.json')
         self.session = None
         self.devices = []
+        # Cloud devices with no command list, waiting for REGISTER.
+        self.unlisted_devices = []
         self.appliances = []
         self.lastcall = None
         self.exp = 0
@@ -352,12 +354,16 @@ class core:
                     dev['ModelType'] = gw['ModelType']
                     dev['CommandList'] = self._find_command_list(model_command_list, dev)
                     if dev['CommandList'] is None:
-                        _LOGGER.warning(
-                            "Skipping unsupported device %s (%s, model type %s) because no command list is available.",
+                        # The module's REGISTER answer can fill this in once
+                        # it is found on the LAN (api.async_add_unlisted).
+                        _LOGGER.info(
+                            "No command list for %s (%s, model type %s) yet; "
+                            "it needs its module on the LAN.",
                             dev.get('NickName'),
                             dev.get('Model'),
                             dev.get('ModelType'),
                         )
+                        self.unlisted_devices.append(dev)
                         continue
                     self.devices.append(dev)
                     appliance = PanasonicAppliance(dev, self, self.debug)

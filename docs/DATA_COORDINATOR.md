@@ -75,7 +75,7 @@ Keep both, with the coordinator as the normal path. The only design caveat is co
   - `DATA_API = "api"`
   - `DATA_COORDINATOR = "coordinator"`
   - `STATUS_UPDATE_INTERVAL = timedelta(minutes=5)` or seconds equivalent if avoiding `timedelta` in constants.
-- Keep `DOMAIN = "panasonic_smart_app"`.
+- Keep `DOMAIN = "panasmart"` (renamed from panasonic_smart_app in v2).
 - Keep `PLATFORMS` in `__init__.py` unless moving platform constants is done in the same change.
 
 ### 2. Coordinator Setup
@@ -129,7 +129,7 @@ Keep both, with the coordinator as the normal path. The only design caveat is co
 ## Test Plan
 
 - Static checks:
-  - `python -m py_compile custom_components/panasonic_smart_app/__init__.py custom_components/panasonic_smart_app/sensor.py custom_components/panasonic_smart_app/binary_sensor.py custom_components/panasonic_smart_app/climate.py custom_components/panasonic_smart_app/humidifier.py custom_components/panasonic_smart_app/fan.py`
+  - `python -m py_compile custom_components/panasmart/__init__.py custom_components/panasmart/sensor.py custom_components/panasmart/binary_sensor.py custom_components/panasmart/climate.py custom_components/panasmart/humidifier.py custom_components/panasmart/fan.py`
 - Setup behavior:
   - HA config entry setup performs login/discovery once.
   - Coordinator first refresh populates all appliances.

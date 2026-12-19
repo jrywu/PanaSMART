@@ -78,5 +78,97 @@
         "lan": "LAN only (cloud lists devices only)"
       }
     }
+  },
+  "entity": {
+    "switch": {
+      "sleep": {
+        "name": "Sleep"
+      },
+      "nanoe": {
+        "name": "nanoeX"
+      },
+      "mildew_proof": {
+        "name": "Mildew proof"
+      },
+      "self_clean": {
+        "name": "Self clean"
+      },
+      "boost": {
+        "name": "Boost"
+      },
+      "econavi": {
+        "name": "ECONAVI"
+      },
+      "child_lock": {
+        "name": "Child lock"
+      },
+      "beeper": {
+        "name": "Beeper"
+      },
+      "light": {
+        "name": "Light"
+      },
+      "side_vent": {
+        "name": "Side vent"
+      },
+      "quiet": {
+        "name": "Quiet"
+      },
+      "air_quality_detect": {
+        "name": "Air quality detection"
+      },
+      "pm25_when_off": {
+        "name": "PM2.5 sampling when off"
+      }
+    },
+    "number": {
+      "on_timer": {
+        "name": "On timer"
+      },
+      "off_timer": {
+        "name": "Off timer"
+      }
+    },
+    "select": {
+      "horizontal_vane": {
+        "name": "Horizontal vane"
+      },
+      "display": {
+        "name": "Display"
+      }
+    },
+    "binary_sensor": {
+      "filter_alert": {
+        "name": "Filter needs cleaning"
+      }
+    },
+    "button": {
+      "filter_reset": {
+        "name": "Filter cleaned"
+      }
+    },
+    "sensor": {
+      "indoor_humidity": {
+        "name": "Indoor humidity"
+      },
+      "current": {
+        "name": "Current"
+      },
+      "power": {
+        "name": "Power"
+      },
+      "error_code": {
+        "name": "Error code"
+      },
+      "voltage": {
+        "name": "Voltage"
+      },
+      "power_factor": {
+        "name": "Power factor"
+      },
+      "pm25": {
+        "name": "PM2.5"
+      }
+    }
   }
 }

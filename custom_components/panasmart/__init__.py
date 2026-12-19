@@ -1,4 +1,4 @@
-"""Platform for Panasonic Smart App Taiwan IoT support."""
+"""PanaSMART: Home Assistant integration for Taiwan Panasonic Smart App appliances (LAN and cloud)."""
 import inspect
 import logging
 from datetime import datetime, timedelta
@@ -31,14 +31,15 @@ PARALLEL_UPDATES = 0
 
 # List of platforms to support. There should be a matching .py file for each,
 PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR,
-             Platform.CLIMATE, Platform.HUMIDIFIER, Platform.FAN]
+             Platform.CLIMATE, Platform.HUMIDIFIER, Platform.FAN,
+             Platform.SWITCH, Platform.SELECT, Platform.NUMBER, Platform.BUTTON]
 
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up Panasonic Smart App from a config entry."""
+    """Set up PanaSMART from a config entry."""
     conf = entry.data
     pana_api = panasonic_iot_tw_api()
     if conf.get(CONF_MODE) == MODE_LOCAL:
@@ -55,12 +56,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         except CannotConnect as err:
             raise ConfigEntryNotReady(str(err)) from err
         pana_api.set_cloud_control(entry.options.get(CONF_CONTROL) != CONTROL_LAN)
-    pana_api.all_appliances = list(pana_api.get_all_appliances() or [])
-    pana_api.select_appliances(entry.options.get(CONF_DEVICES))
     hass.data.setdefault(DOMAIN, {})
 
     coordinator = PanasonicDataUpdateCoordinator(hass, pana_api, entry)
+    # Local setup first: it can add appliances the cloud gave no command
+    # list for (built from their module's REGISTER answer).
     await coordinator.async_setup_local()
+    pana_api.all_appliances = list(pana_api.get_all_appliances() or [])
+    pana_api.select_appliances(entry.options.get(CONF_DEVICES))
     await coordinator.async_config_entry_first_refresh()
     hass.data[DOMAIN][entry.entry_id] = {
         DATA_API: pana_api,
@@ -131,7 +134,7 @@ class PanasonicDataUpdateCoordinator(DataUpdateCoordinator):
         try:
             await self._async_update_status(force)
         except Exception as err:
-            raise UpdateFailed(f"Panasonic Smart App update failed: {err}") from err
+            raise UpdateFailed(f"PanaSMART update failed: {err}") from err
         # The library decides where energy comes from (the module's counter,
         # or the cloud log at most every 5 minutes).
         for appliance in self.api.get_all_appliances() or []:

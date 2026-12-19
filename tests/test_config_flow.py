@@ -12,12 +12,12 @@ import pytest
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.panasonic_smart_app.const import DOMAIN
-from custom_components.panasonic_smart_app.panasonic_iot_tw_api import AuthError, CannotConnect
+from custom_components.panasmart.const import DOMAIN
+from custom_components.panasmart.panasonic_iot_tw_api import AuthError, CannotConnect
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
-FLOW = "custom_components.panasonic_smart_app.config_flow"
+FLOW = "custom_components.panasmart.config_flow"
 
 
 class App:
@@ -46,7 +46,7 @@ async def test_cloud_flow(hass):
     assert r["step_id"] == "local" and "192.168.21.190" in r["description_placeholders"]["found"]
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"local_control": True, "control": "lan", "local_hosts": "", "cloud_only": []})
     assert r["step_id"] == "devices"
-    with patch("custom_components.panasonic_smart_app.async_setup_entry", return_value=True):
+    with patch("custom_components.panasmart.async_setup_entry", return_value=True):
         r = await hass.config_entries.flow.async_configure(r["flow_id"], {"devices": ["02A0B0000002"]})
     assert r["type"] is FlowResultType.CREATE_ENTRY
     assert r["data"]["mode"] == "cloud" and r["data"]["username"] == "Me@x"
@@ -74,7 +74,7 @@ async def test_lan_only_flow(hass):
     with patch(f"{FLOW}.panasonic_iot_tw_api", return_value=api):
         r = await hass.config_entries.flow.async_configure(r["flow_id"], {"manual": True})
         assert r["step_id"] == "lan"
-        with patch("custom_components.panasonic_smart_app.async_setup_entry", return_value=True):
+        with patch("custom_components.panasmart.async_setup_entry", return_value=True):
             r = await hass.config_entries.flow.async_configure(r["flow_id"], {"devices": ["02A0B0000003"], "local_hosts": ""})
     assert r["type"] is FlowResultType.CREATE_ENTRY and r["data"] == {"mode": "local"}
     assert r["options"]["control"] == "lan"
@@ -94,7 +94,7 @@ async def test_reauth(hass):
     r = await entry.start_reauth_flow(hass)
     assert r["step_id"] == "reauth_confirm"
     with patch(f"{FLOW}.async_sign_in", return_value=Api([])), \
-         patch("custom_components.panasonic_smart_app.async_setup_entry", return_value=True):
+         patch("custom_components.panasmart.async_setup_entry", return_value=True):
         r = await hass.config_entries.flow.async_configure(r["flow_id"], {"password": "new"})
     assert r["type"] is FlowResultType.ABORT and r["reason"] == "reauth_successful"
     assert entry.data["password"] == "new"

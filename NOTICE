@@ -16,6 +16,6 @@ Acknowledgements (reference material; no code was copied unless stated):
 If code or data (such as a model command catalog) is later taken from any of
 these projects, its copyright notice and license terms are added here.
 
-The brand images in custom_components/panasonic_smart_app/brand/ come from
+The brand images in custom_components/panasmart/brand/ come from
 home-assistant/brands. Panasonic is a trademark of Panasonic Holdings
 Corporation. This project is not affiliated with or endorsed by Panasonic.

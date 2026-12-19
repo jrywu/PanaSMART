@@ -78,5 +78,97 @@
         "lan": "只用區域網路（雲端僅列出家電）"
       }
     }
+  },
+  "entity": {
+    "switch": {
+      "sleep": {
+        "name": "舒眠"
+      },
+      "nanoe": {
+        "name": "nanoeX"
+      },
+      "mildew_proof": {
+        "name": "乾燥防霉"
+      },
+      "self_clean": {
+        "name": "自體淨"
+      },
+      "boost": {
+        "name": "急速"
+      },
+      "econavi": {
+        "name": "ECONAVI"
+      },
+      "child_lock": {
+        "name": "操作鎖定"
+      },
+      "beeper": {
+        "name": "操作提示音"
+      },
+      "light": {
+        "name": "照明"
+      },
+      "side_vent": {
+        "name": "側吹"
+      },
+      "quiet": {
+        "name": "靜音"
+      },
+      "air_quality_detect": {
+        "name": "空氣偵測"
+      },
+      "pm25_when_off": {
+        "name": "PM2.5 關機偵測"
+      }
+    },
+    "number": {
+      "on_timer": {
+        "name": "時間到開"
+      },
+      "off_timer": {
+        "name": "時間到關"
+      }
+    },
+    "select": {
+      "horizontal_vane": {
+        "name": "左右風向設定"
+      },
+      "display": {
+        "name": "顯示"
+      }
+    },
+    "binary_sensor": {
+      "filter_alert": {
+        "name": "濾網清洗通知"
+      }
+    },
+    "button": {
+      "filter_reset": {
+        "name": "濾網已清洗"
+      }
+    },
+    "sensor": {
+      "indoor_humidity": {
+        "name": "室內濕度"
+      },
+      "current": {
+        "name": "電流"
+      },
+      "power": {
+        "name": "即時功率"
+      },
+      "error_code": {
+        "name": "錯誤碼"
+      },
+      "voltage": {
+        "name": "電壓"
+      },
+      "power_factor": {
+        "name": "功率因數"
+      },
+      "pm25": {
+        "name": "PM2.5"
+      }
+    }
   }
 }

@@ -7,13 +7,13 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
 
-from custom_components.panasonic_smart_app.panasonic_iot_tw_api import energy  # noqa: E402
-from custom_components.panasonic_smart_app.panasonic_iot_tw_api.energy import (  # noqa: E402
+from custom_components.panasmart.panasonic_iot_tw_api import energy  # noqa: E402
+from custom_components.panasmart.panasonic_iot_tw_api.energy import (  # noqa: E402
     EnergyMeter, SOURCE_CLOUD, SOURCE_LOCAL)
-from custom_components.panasonic_smart_app.panasonic_iot_tw_api.local import LocalError  # noqa: E402
-from custom_components.panasonic_smart_app.panasonic_iot_tw_api.core import (  # noqa: E402
+from custom_components.panasmart.panasonic_iot_tw_api.local import LocalError  # noqa: E402
+from custom_components.panasmart.panasonic_iot_tw_api.core import (  # noqa: E402
     core, DEHUMIDIFIER_COMMAND_LIST)
-from custom_components.panasonic_smart_app.panasonic_iot_tw_api.PanasonicAppliance import (  # noqa: E402
+from custom_components.panasmart.panasonic_iot_tw_api.PanasonicAppliance import (  # noqa: E402
     PanasonicAppliance)
 
 T = dt.datetime(2026, 12, 19, 10, 20)

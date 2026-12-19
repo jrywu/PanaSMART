@@ -3,7 +3,7 @@ import asyncio
 import logging
 import time
 from .core import core
-from .catalog import device_from_scan
+from .catalog import command_list_from_register, device_from_scan
 from .PanasonicAppliance import PanasonicAppliance
 from .local import (
     LocalError, LocalModule, mac_from_gwid, parse_local_hosts, read_arp_table,
@@ -40,6 +40,7 @@ class panasonic_iot_tw_api:
         self.local_enabled = False
         self._last_local_scan = None
         self.scanned_hosts = {}
+        self.scanned_registers = {}
         
         
     async def init(self, username, password, session=None, host=PANASMARTHOST):
@@ -70,6 +71,8 @@ class panasonic_iot_tw_api:
             networks = await loop.run_in_executor(None, read_local_networks)
         found = await scan_networks(networks)
         self.scanned_hosts = {f['mac']: f['host'] for f in found if f['mac']}
+        self.scanned_registers = {f['mac']: f['register'] for f in found
+                                  if f['mac'] and f.get('register')}
         return found
 
     async def async_setup_local(self, hosts=None, arp=None, scan=False,
@@ -87,13 +90,74 @@ class panasonic_iot_tw_api:
         self.local_hosts = dict(hosts or {})
         self.cloud_only = {str(g).upper() for g in cloud_only or []}
         self.local_enabled = True
+        if arp is None:
+            loop = asyncio.get_running_loop()
+            arp = await loop.run_in_executor(None, read_arp_table)
         await self.async_resolve_local(arp=arp, initial=not scan)
-        if scan and any(not a.get_local_host() and
-                        str(a.get_gwid()).upper() not in self.cloud_only
-                        for a in self.appliances or []):
+        await self.async_add_unlisted(arp)
+        if scan and (any(not a.get_local_host() and
+                         str(a.get_gwid()).upper() not in self.cloud_only
+                         for a in self.appliances or []) or
+                     self._pending_unlisted()):
             await self.async_scan_local(networks)
             await self.async_resolve_local(arp=arp, initial=True)
+            await self.async_add_unlisted(arp)
         return self.get_local_hosts()
+
+    def _pending_unlisted(self):
+        return [d for d in getattr(self.core, 'unlisted_devices', [])
+                if str(d.get('GWID')).upper() not in self.cloud_only]
+
+    async def async_add_unlisted(self, arp=None):
+        """Cloud devices the cloud gave no command list for: find their
+        module on the LAN and build the list from its REGISTER answer.
+        Returns the appliances added."""
+        pending = self._pending_unlisted()
+        if not pending:
+            return []
+        if arp is None:
+            loop = asyncio.get_running_loop()
+            arp = await loop.run_in_executor(None, read_arp_table)
+        added = []
+        for dev in pending:
+            gwid = dev.get('GWID')
+            mac = mac_from_gwid(gwid)
+            ip = (self.local_hosts.get(gwid) or
+                  self.local_hosts.get(dev.get('NickName')) or
+                  arp.get(mac) or self.scanned_hosts.get(mac))
+            if not ip:
+                continue
+            register = self.scanned_registers.get(mac)
+            if register is None:
+                if not await self.async_check_module(ip, mac):
+                    continue
+                try:
+                    register = await LocalModule(ip).register()
+                except LocalError as err:
+                    _LOGGER.debug("%s: REGISTER failed: %s", dev.get('NickName'), err)
+                    continue
+            command_list = command_list_from_register(register)
+            if not command_list['list']:
+                _LOGGER.warning("%s (%s): no services this library knows.",
+                                dev.get('NickName'), dev.get('Model'))
+                continue
+            dev['CommandList'] = command_list
+            self.core.unlisted_devices.remove(dev)
+            self.core.devices.append(dev)
+            appliance = PanasonicAppliance(dev, self.core)
+            appliance.set_register(register)
+            self.core.appliances.append(appliance)
+            if self.appliances is not self.core.appliances:
+                if self.appliances is None:
+                    self.appliances = []
+                self.appliances.append(appliance)
+            if dev.get('AreaID') and dev['AreaID'] not in self.core.area_list:
+                self.core.area_list.append(dev['AreaID'])
+            self.set_local_host(gwid, ip)
+            _LOGGER.info("%s: command list built from its module at %s.",
+                         dev.get('NickName'), ip)
+            added.append(appliance)
+        return added
 
     async def async_maintain_local(self, arp=None):
         """Call often. Every LOCAL_RESCAN_SECONDS, looks up again any
@@ -139,6 +203,8 @@ class panasonic_iot_tw_api:
                                 appliance.get_name(), ip)
                 continue
             self.set_local_host(gwid, ip)
+            appliance.set_register(self.scanned_registers.get(mac))
+            await appliance.async_load_register()
             _LOGGER.info("%s: using its module on the LAN at %s.",
                          appliance.get_name(), ip)
 
@@ -167,7 +233,9 @@ class panasonic_iot_tw_api:
             device = device_from_scan(item, names.get((item.get('mac') or '').upper()))
             if device is None:
                 continue
-            self.appliances.append(PanasonicAppliance(device, self.core))
+            appliance = PanasonicAppliance(device, self.core)
+            appliance.set_register(item.get('register'))
+            self.appliances.append(appliance)
             self.set_local_host(device['GWID'], item['host'])
         self.local_enabled = True
         self.core.cloud_control = False

@@ -10,7 +10,7 @@ import time
 
 import pytest
 
-sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / 'custom_components/panasonic_smart_app'))
+sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / 'custom_components/panasmart'))
 
 from panasonic_iot_tw_api import local  # noqa: E402
 from panasonic_iot_tw_api import core as core_mod  # noqa: E402

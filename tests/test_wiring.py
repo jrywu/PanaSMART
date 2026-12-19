@@ -9,23 +9,27 @@ import pytest
 pytest.importorskip('homeassistant')
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
 
-from custom_components.panasonic_smart_app import (  # noqa: E402
+from custom_components.panasmart import (  # noqa: E402
     PanasonicDataUpdateCoordinator, parse_local_hosts)
-from custom_components.panasonic_smart_app import config_flow  # noqa: E402
-from custom_components.panasonic_smart_app.panasonic_iot_tw_api import panasonic_iot_tw_api  # noqa: E402
-libapi = sys.modules["custom_components.panasonic_smart_app.panasonic_iot_tw_api"]  # noqa: E402
-from custom_components.panasonic_smart_app.panasonic_iot_tw_api import local  # noqa: E402
-from custom_components.panasonic_smart_app.panasonic_iot_tw_api.core import core  # noqa: E402
-from custom_components.panasonic_smart_app.panasonic_iot_tw_api.PanasonicAppliance import (  # noqa: E402
+from custom_components.panasmart import config_flow  # noqa: E402
+from custom_components.panasmart.panasonic_iot_tw_api import panasonic_iot_tw_api  # noqa: E402
+libapi = sys.modules["custom_components.panasmart.panasonic_iot_tw_api"]  # noqa: E402
+from custom_components.panasmart.panasonic_iot_tw_api import local  # noqa: E402
+from custom_components.panasmart.panasonic_iot_tw_api.core import core  # noqa: E402
+from custom_components.panasmart.panasonic_iot_tw_api.PanasonicAppliance import (  # noqa: E402
     PanasonicAppliance)
-from custom_components.panasonic_smart_app.panasonic_iot_tw_api.core import (  # noqa: E402
+from custom_components.panasmart.panasonic_iot_tw_api.core import (  # noqa: E402
     DEHUMIDIFIER_COMMAND_LIST)
-import custom_components.panasonic_smart_app as integration  # noqa: E402
+import custom_components.panasmart as integration  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def no_real_scan(monkeypatch):
     """Never scan the test machine's own networks."""
     monkeypatch.setattr(libapi, 'read_local_networks', lambda: [])
+
+    async def no_register(self):
+        return None
+    monkeypatch.setattr(local.LocalModule, 'register', no_register)
 
 
 ARP = """IP address       HW type     Flags       HW address            Mask     Device
@@ -207,7 +211,7 @@ def test_options_flow_schema():
 def test_energy_sensor_reads_library_and_stores_meter_state():
     import json
     from types import SimpleNamespace
-    from custom_components.panasonic_smart_app import sensor as sensor_mod
+    from custom_components.panasmart import sensor as sensor_mod
     c, living = make('02a0b0000003', 'DehumiLiving')
     t = datetime(2026, 12, 19, 10, 0)
     living.energy.update_counter(7469, t)
@@ -248,7 +252,7 @@ def test_maintain_local_rescans_only_every_ten_minutes(monkeypatch):
 
 def test_entities_follow_has_entity_name_convention():
     from types import SimpleNamespace
-    from custom_components.panasonic_smart_app import (
+    from custom_components.panasmart import (
         sensor as sensor_mod, binary_sensor as bs_mod, humidifier as hum_mod, fan as fan_mod)
     c, living = make('02a0b0000003', 'DehumiLiving')
     coord = SimpleNamespace(data={'appliances': {living.get_id(): living}},

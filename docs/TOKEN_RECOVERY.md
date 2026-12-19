@@ -118,7 +118,7 @@ The osk2 design keeps no token state between polls. Thus, each poll can recover.
 
 The fix uses the osk2 recovery method. It keeps the existing filter for command errors.
 
-Changes in [core.py](../custom_components/panasonic_smart_app/panasonic_iot_tw_api/core.py):
+Changes in [core.py](../custom_components/panasmart/panasonic_iot_tw_api/core.py):
 
 - **Remove the lockout.** After a failed login, `_login_with_backoff()` skips new login attempts for `LOGIN_RETRY_BACKOFF` (60 seconds). Each 5-minute poll can try to log in again. During an outage, each poll makes one login attempt.
 - **Detect a rejected token.** `fetch()` treats a 417 reply as a token rejection in these conditions:
@@ -141,7 +141,7 @@ Changes in the appliance and the coordinator:
 
 - `PanasonicAppliance.async_update()` returns `True` on success and `False` on failure.
 - `panasonic_iot_tw_api.async_update()` returns one result for each appliance.
-- The coordinator calls `_raise_if_all_failed()` in [\_\_init\_\_.py](../custom_components/panasonic_smart_app/__init__.py). When all appliances fail, it raises `UpdateFailed`, and entities show "unavailable". When only some appliances fail, the coordinator reports success.
+- The coordinator calls `_raise_if_all_failed()` in [\_\_init\_\_.py](../custom_components/panasmart/__init__.py). When all appliances fail, it raises `UpdateFailed`, and entities show "unavailable". When only some appliances fail, the coordinator reports success.
 
 Behavior change: when all appliances fail, the energy sensors also show "unavailable" for that poll. The coordinator skips the power-log update in that case.
 
@@ -169,7 +169,7 @@ python3 scripts/test_token_recovery.py
 
 To check the fix in HA:
 
-1. Set the log level of `custom_components.panasonic_smart_app` to `debug`.
+1. Set the log level of `custom_components.panasmart` to `debug`.
 2. Look for the message `rejected the CPToken`.
 3. Make sure that a successful request follows the message.
 
