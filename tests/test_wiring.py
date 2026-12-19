@@ -157,28 +157,39 @@ def test_failing_module_is_looked_up_again(monkeypatch):
     assert studio.get_local_host() == '192.168.21.201' and studio.get_connection() == 'local'
 
 
-def test_power_log_stays_on_five_minutes(monkeypatch):
+def test_energy_comes_from_the_library_each_refresh(monkeypatch):
     c, studio = make('02a0b0000001', 'DehumiStudio')
     coord = _coord([studio], c)
     coord._force_next_update = False
-    coord._power_logs = {}
-    coord._last_power_log_refresh = None
-    calls = {'status': 0, 'power': 0}
+    calls = {'status': 0, 'energy': 0}
 
     async def status(force):
         calls['status'] += 1
 
-    async def power():
-        calls['power'] += 1
-        coord._last_power_log_refresh = datetime.now()
+    async def energy(now=None, force_cloud=False):
+        calls['energy'] += 1
+        return True
     monkeypatch.setattr(coord, '_async_update_status', status)
-    monkeypatch.setattr(coord, '_async_update_power_log', power)
+    monkeypatch.setattr(studio, 'async_update_energy', energy)
+    data = asyncio.run(coord._async_update_data())
     asyncio.run(coord._async_update_data())
-    asyncio.run(coord._async_update_data())
-    assert calls == {'status': 2, 'power': 1}
-    coord._last_power_log_refresh = datetime.now() - timedelta(minutes=6)
-    asyncio.run(coord._async_update_data())
-    assert calls['power'] == 2
+    assert calls == {'status': 2, 'energy': 2}
+    assert set(data) == {'appliances'}
+
+
+def test_energy_failure_does_not_fail_the_refresh(monkeypatch):
+    c, studio = make('02a0b0000001', 'DehumiStudio')
+    coord = _coord([studio], c)
+    coord._force_next_update = False
+
+    async def status(force):
+        return None
+
+    async def energy(now=None, force_cloud=False):
+        raise RuntimeError('boom')
+    monkeypatch.setattr(coord, '_async_update_status', status)
+    monkeypatch.setattr(studio, 'async_update_energy', energy)
+    assert 'appliances' in asyncio.run(coord._async_update_data())
 
 
 def test_options_flow_schema():
@@ -187,3 +198,28 @@ def test_options_flow_schema():
     assert inspect.iscoroutinefunction(flow.async_step_init)
     assert config_flow.panaSMARTCongfiFlowHandler.async_get_options_flow(None).__class__ is \
         config_flow.PanaSMARTOptionsFlow
+
+
+def test_energy_sensor_reads_library_and_stores_meter_state():
+    import json
+    from types import SimpleNamespace
+    from custom_components.panasonic_smart_app import sensor as sensor_mod
+    c, living = make('02a0b0000003', 'DehumiLiving')
+    t = datetime(2026, 12, 19, 10, 0)
+    living.energy.update_counter(7469, t)
+    living.energy.update_counter(7472, t + timedelta(minutes=1))
+    coord = SimpleNamespace(data={'appliances': {living.get_id(): living}},
+                            last_update_success=True,
+                            async_add_listener=lambda *a, **k: (lambda: None))
+    ent = sensor_mod.PanasonicEnergyMeterSensor(coord, living)
+    assert ent.native_value == living.get_energy_kwh()
+    assert ent.available
+    assert ent.extra_state_attributes['source'] == 'local'
+    stored = json.loads(json.dumps(ent.extra_restore_state_data.as_dict()))
+    assert stored['native_value'] == living.get_energy_kwh()
+    state = stored[sensor_mod.METER_STATE_KEY]
+    assert state['counter'] == 7472
+    c2, again = make('02a0b0000003', 'DehumiLiving')
+    assert again.restore_energy(stored['native_value'], state)
+    again.energy.update_counter(7480, t + timedelta(hours=2))
+    assert again.get_energy_kwh() == round(living.get_energy_kwh() + 0.8, 3)

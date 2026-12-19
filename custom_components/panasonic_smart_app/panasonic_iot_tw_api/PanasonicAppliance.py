@@ -3,9 +3,13 @@ import json
 import logging
 import datetime
 
+from .energy import EnergyMeter, SOURCE_LOCAL, counter_service
+from .local import LocalError
+
 _LOGGER = logging.getLogger(__name__)
 
 ASYNC_UPDATE_INTERVAL = 300
+ENERGY_CLOUD_INTERVAL = 300
 
 class PanasonicAppliance:
     """Panasonic IoT appliance class."""
@@ -55,20 +59,9 @@ class PanasonicAppliance:
         self.tank_full = False
         self.humidity = 0
         self.target_humidity = 60
-        self.energy_kwh = None
-        self.previous_current_hour_kwh = None
-        self.power_log_current_hour_kwh = None
-        self.current_hour_delta_kwh = 0
-        self.current_hour_index = None
-        self.calibrated_hour_keys = set()
-        self.pending_calibration_hour_keys = set()
-        self.calibrated_day_keys = set()
-        self.pending_day_calibration_keys = set()
-        self.power_log_date = None
-        self.power_log_unit = None
+        self.energy = EnergyMeter()
+        self.energy_cloud_time = None
         self.power_log_raw = None
-        self.power_log_kwh_buckets = None
-        self.power_log_last_update = None
         self.ac_operation_mode_list = \
             ['cool', 'dry', 'fan', 'auto', 'heat']
 
@@ -273,174 +266,85 @@ class PanasonicAppliance:
             return buckets
         return None
 
-    async def async_update_power_log(
-            self, unit='hour', from_date=None, max_num=24):
-        """Update cached energy meter data from Panasonic power-log buckets."""
-        now = datetime.datetime.now()
-        if from_date is None:
-            from_date = now.date()
-        response_json = await self.get_power_log(unit, from_date, max_num)
-        buckets = self._parse_power_log_kwh(response_json)
-        if buckets is None:
-            _LOGGER.warning("%s async_update_power_log() failed to parse response.", self.name)
-            return False
-        if unit != 'hour':
-            self.power_log_unit = unit
-            self.power_log_kwh_buckets = buckets
-            self.power_log_last_update = now
+    async def async_update_energy(self, now=None, force_cloud=False):
+        """Update the energy meter and hourly power log.
+
+        Uses the lifetime counter on the LAN module when the unit has one
+        that works; otherwise the cloud's hourly log, at most every
+        ENERGY_CLOUD_INTERVAL seconds. Returns True if the meter changed
+        source data this call.
+        """
+        now = now or datetime.datetime.now()
+        if await self._async_update_energy_local(now):
             return True
-        if now.hour >= len(buckets):
-            _LOGGER.warning(
-                "%s async_update_power_log() missing current hour bucket %s.",
-                self.name, now.hour)
+        if (not force_cloud and self.energy_cloud_time is not None and
+                (now - self.energy_cloud_time).total_seconds()
+                < ENERGY_CLOUD_INTERVAL):
             return False
+        return await self._async_update_energy_cloud(now)
 
-        date_key = now.date().isoformat()
-        current_hour_kwh = buckets[now.hour]
-        if self.energy_kwh is None:
-            self.energy_kwh = 0
-        if self.power_log_date != date_key:
-            self.previous_current_hour_kwh = None
-            self.power_log_current_hour_kwh = None
-            self.current_hour_delta_kwh = 0
-            self.current_hour_index = None
-            self.pending_calibration_hour_keys.clear()
-            self.power_log_date = date_key
+    async def _async_update_energy_local(self, now):
+        code = counter_service(self.type)
+        module = self.core.get_local_module(self.device)
+        if code is None or module is None:
+            return False
+        try:
+            states = await module.read_all()
+        except LocalError as err:
+            _LOGGER.debug("%s: energy counter read failed: %s", self.name, err)
+            # The counter keeps counting; the next good read covers the gap.
+            return self.energy.source == SOURCE_LOCAL
+        return self.energy.update_counter(states.get(code), now)
 
-        if self.current_hour_index is None:
-            self.current_hour_index = now.hour
-            self.previous_current_hour_kwh = current_hour_kwh
-            self.current_hour_delta_kwh = 0
-        elif self.current_hour_index != now.hour:
-            completed_hour = now.replace(
-                minute=0, second=0, microsecond=0) - datetime.timedelta(hours=1)
-            completed_hour_key = completed_hour.strftime('%Y-%m-%dT%H')
-            if completed_hour.date().isoformat() == self.power_log_date:
-                self.pending_calibration_hour_keys.add(completed_hour_key)
-            self.current_hour_index = now.hour
-            self.previous_current_hour_kwh = current_hour_kwh
-            self.current_hour_delta_kwh = 0
-        else:
-            delta_kwh = current_hour_kwh - self.previous_current_hour_kwh
-            if delta_kwh > 0:
-                self.energy_kwh += delta_kwh
-                self.current_hour_delta_kwh += delta_kwh
-            self.previous_current_hour_kwh = current_hour_kwh
-
-        completed_hour = now.replace(
-            minute=0, second=0, microsecond=0) - datetime.timedelta(hours=1)
-        completed_hour_key = completed_hour.strftime('%Y-%m-%dT%H')
-        if (now.minute >= 5
-                and completed_hour.date().isoformat() == self.power_log_date
-                and completed_hour_key not in self.calibrated_hour_keys):
-            self.pending_calibration_hour_keys.add(completed_hour_key)
-
-        self.power_log_current_hour_kwh = current_hour_kwh
-        self.power_log_unit = unit
-        self.power_log_kwh_buckets = buckets
-        self.power_log_last_update = now
-        return True
+    async def _async_update_energy_cloud(self, now):
+        day_buckets = {}
+        for day in self.energy.cloud_days_needed(now):
+            response_json = await self.get_power_log('hour', day, 24)
+            buckets = self._parse_power_log_kwh(
+                response_json, update_raw=(day == now.date()))
+            if buckets is not None:
+                day_buckets[day] = buckets
+        if not day_buckets:
+            _LOGGER.warning("%s: no usable power log from the cloud.", self.name)
+            return False
+        self.energy_cloud_time = now
+        return self.energy.update_cloud(day_buckets, now)
 
     def get_energy_kwh(self):
-        """Return cached Home Assistant energy meter value in kWh."""
-        return self.energy_kwh
+        """Lifetime energy meter in kWh (only goes up), or None."""
+        return self.energy.energy_kwh
+
+    def get_energy_source(self):
+        """'local' (module counter), 'cloud' (power log) or None."""
+        return self.energy.source
+
+    def get_energy_log(self, now=None):
+        """Hourly kWh for the last 48 hours, oldest first: [(hour, kWh)]."""
+        return self.energy.log(now)
+
+    def get_energy_hour_kwh(self, back=0, now=None):
+        """kWh in the current hour (back=0) or `back` hours ago."""
+        return self.energy.hour_kwh(now, back)
+
+    def get_energy_today_kwh(self, now=None):
+        """kWh since local midnight."""
+        return self.energy.today_kwh(now)
+
+    def get_energy_last_update(self):
+        """When the meter last got data."""
+        return self.energy.last_update
+
+    def get_energy_state(self):
+        """Meter state to keep between restarts."""
+        return self.energy.export_state()
+
+    def restore_energy(self, energy_kwh=None, state=None):
+        """Restore the meter from a stored value and/or state."""
+        return self.energy.restore(energy_kwh, state)
 
     def restore_energy_kwh(self, energy_kwh):
-        """Restore cached Home Assistant energy meter value in kWh."""
-        try:
-            restored_energy_kwh = float(energy_kwh)
-        except (TypeError, ValueError):
-            return False
-        if restored_energy_kwh < 0:
-            return False
-        if self.energy_kwh is None or restored_energy_kwh > self.energy_kwh:
-            self.energy_kwh = restored_energy_kwh
-        return True
-
-    def get_power_log_delta_kwh(self):
-        """Return current-hour kWh delta accumulated from power-log polling."""
-        return self.current_hour_delta_kwh
-
-    def get_power_log_last_update(self):
-        """Return the last successful power-log update time."""
-        return self.power_log_last_update
-
-    def get_power_log_current_hour_kwh(self):
-        """Return Panasonic's current hour bucket value."""
-        return self.power_log_current_hour_kwh
-
-    def get_pending_power_log_calibrations(self):
-        """Return pending completed-hour calibration keys."""
-        return list(self.pending_calibration_hour_keys)
-
-    def get_completed_hour_power_log_kwh(self, completed_hour_key):
-        """Return Panasonic finalized kWh for a completed hour key."""
-        if self.power_log_kwh_buckets is None:
-            return None
-        try:
-            completed_hour = datetime.datetime.strptime(
-                completed_hour_key, '%Y-%m-%dT%H')
-        except ValueError:
-            return None
-        if completed_hour.date().isoformat() != self.power_log_date:
-            return None
-        if completed_hour.hour >= len(self.power_log_kwh_buckets):
-            return None
-        return self.power_log_kwh_buckets[completed_hour.hour]
-
-    def apply_power_log_calibration(self, completed_hour_key, missing_kwh):
-        """Apply one completed-hour calibration correction."""
-        if missing_kwh > 0:
-            self.energy_kwh += missing_kwh
-        self.calibrated_hour_keys.add(completed_hour_key)
-        self.pending_calibration_hour_keys.discard(completed_hour_key)
-
-    def queue_completed_day_calibration(self, now=None):
-        """Queue yesterday for daily calibration after midnight settling time."""
-        if now is None:
-            now = datetime.datetime.now()
-        if now.hour != 0 or now.minute < 5:
-            return
-        completed_day = now.date() - datetime.timedelta(days=1)
-        completed_day_key = completed_day.isoformat()
-        if completed_day_key not in self.calibrated_day_keys:
-            self.pending_day_calibration_keys.add(completed_day_key)
-
-    def get_pending_power_log_day_calibrations(self):
-        """Return pending completed-day calibration keys."""
-        return list(self.pending_day_calibration_keys)
-
-    async def get_completed_day_power_log_kwh(self, completed_day_key):
-        """Return Panasonic finalized kWh for a completed day key."""
-        try:
-            completed_day = datetime.datetime.strptime(
-                completed_day_key, '%Y-%m-%d').date()
-        except ValueError:
-            return None
-
-        response_json = await self.get_power_log(
-            unit='day',
-            from_date=completed_day,
-            max_num=1,
-        )
-        buckets = self._parse_power_log_kwh(response_json, update_raw=False)
-        if buckets is None:
-            response_json = await self.get_power_log(
-                unit='day',
-                from_date=completed_day,
-                max_num=30,
-            )
-            buckets = self._parse_power_log_kwh(response_json, update_raw=False)
-        if not buckets:
-            return None
-        return buckets[0]
-
-    def apply_power_log_day_calibration(self, completed_day_key, missing_kwh):
-        """Apply one completed-day calibration correction."""
-        if missing_kwh > 0:
-            self.energy_kwh += missing_kwh
-        self.calibrated_day_keys.add(completed_day_key)
-        self.pending_day_calibration_keys.discard(completed_day_key)
+        """Restore only the meter value (kept for older callers)."""
+        return self.energy.restore(energy_kwh)
 
     async def async_update(self, force=False):
         """Async update appliance status.

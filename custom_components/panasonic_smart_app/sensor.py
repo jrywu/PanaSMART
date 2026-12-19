@@ -9,6 +9,7 @@ from homeassistant.components.sensor import (
     SensorStateClass)
 from homeassistant.components.sensor.const import SensorDeviceClass
 from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.restore_state import RestoredExtraData
 from homeassistant.util.unit_system import UnitSystem
 from homeassistant.components.climate.const import (
      ATTR_CURRENT_HUMIDITY)
@@ -27,6 +28,8 @@ from .const import (
     DEHUMI_SENSOR_TYPES)
 
 _LOGGER = logging.getLogger(__name__)
+
+METER_STATE_KEY = "panasonic_meter"
 
 AVERAGE_TIMES = 10 # running average times for temperature radings
 
@@ -184,21 +187,27 @@ class PanasonicEnergyMeterSensor(CoordinatorEntity, RestoreSensor):
         return self.coordinator.data["appliances"][self._appliance_id]
 
     async def async_added_to_hass(self):
-        """Register entity id for recorder-based completed-hour calibration."""
+        """Restore the meter (value, last counter and hourly log)."""
         await super().async_added_to_hass()
-        if hasattr(self.coordinator, "register_energy_entity"):
-            self.coordinator.register_energy_entity(
-                self._appliance_id, self.entity_id)
+        energy_kwh = None
         restored_data = await self.async_get_last_sensor_data()
-        if restored_data is None:
-            return
-        if restored_data.native_unit_of_measurement not in (
-                None, UnitOfEnergy.KILO_WATT_HOUR):
-            return
-        if (hasattr(self.coordinator, "restore_energy_kwh")
-                and self.coordinator.restore_energy_kwh(
-                    self._appliance_id, restored_data.native_value)):
+        if (restored_data is not None and
+                restored_data.native_unit_of_measurement in (
+                    None, UnitOfEnergy.KILO_WATT_HOUR)):
+            energy_kwh = restored_data.native_value
+        state = None
+        extra = await self.async_get_last_extra_data()
+        if extra is not None:
+            state = extra.as_dict().get(METER_STATE_KEY)
+        if self._api.restore_energy(energy_kwh, state):
             self.async_write_ha_state()
+
+    @property
+    def extra_restore_state_data(self):
+        """Store the sensor value plus the library's meter state."""
+        data = super().extra_restore_state_data.as_dict()
+        data[METER_STATE_KEY] = self._api.get_energy_state()
+        return RestoredExtraData(data)
 
     @property
     def unique_id(self):
@@ -212,10 +221,18 @@ class PanasonicEnergyMeterSensor(CoordinatorEntity, RestoreSensor):
 
     @property
     def native_value(self):
-        """Return cached energy meter value in kWh."""
-        data = self.coordinator.data.get("power_logs", {}).get(
-            self._appliance_id, {})
-        return data.get("energy_kwh")
+        """Lifetime energy in kWh, from the library."""
+        return self._api.get_energy_kwh()
+
+    @property
+    def extra_state_attributes(self):
+        """Where the energy comes from and the last two hours."""
+        return {
+            "source": self._api.get_energy_source(),
+            "this_hour_kwh": self._api.get_energy_hour_kwh(0),
+            "last_hour_kwh": self._api.get_energy_hour_kwh(1),
+            "today_kwh": self._api.get_energy_today_kwh(),
+        }
 
     @property
     def native_unit_of_measurement(self):
@@ -234,11 +251,9 @@ class PanasonicEnergyMeterSensor(CoordinatorEntity, RestoreSensor):
 
     @property
     def available(self):
-        """Return if the energy meter has cached power-log data."""
-        return (
-            self.coordinator.last_update_success
-            and self._appliance_id in self.coordinator.data.get("power_logs", {})
-        )
+        """Available once the library has a meter value."""
+        return (self.coordinator.last_update_success
+                and self._api.get_energy_kwh() is not None)
 
     @property
     def device_info(self):

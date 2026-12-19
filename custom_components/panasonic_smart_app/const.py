@@ -31,7 +31,6 @@ CONF_LOCAL_CONTROL = 'local_control'
 CONF_LOCAL_HOSTS = 'local_hosts'
 CONF_LOCAL_INTERVAL = 'local_interval'
 DEFAULT_LOCAL_INTERVAL = 30
-POWER_LOG_INTERVAL = timedelta(minutes=5)
 LOCAL_RESCAN_INTERVAL = timedelta(minutes=10)
 LOCAL_FAILURES_BEFORE_RESCAN = 3
 
