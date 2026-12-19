@@ -41,7 +41,8 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up PanaSMART from a config entry."""
     conf = entry.data
-    pana_api = panasonic_iot_tw_api()
+    pana_api = panasonic_iot_tw_api(
+        token_path=hass.config.path('.storage', f'{DOMAIN}.{entry.entry_id}.token'))
     if conf.get(CONF_MODE) == MODE_LOCAL:
         await pana_api.async_init_local_only()
         if not pana_api.get_all_appliances():
@@ -191,3 +192,16 @@ def _raise_if_all_failed(results) -> None:
 def _supports_force(method) -> bool:
     """Return True if a callable accepts the force keyword."""
     return "force" in inspect.signature(method).parameters
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Delete the cached Smart App token of a removed entry."""
+    import os
+    path = hass.config.path('.storage', f'{DOMAIN}.{entry.entry_id}.token')
+
+    def _remove():
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+    await hass.async_add_executor_job(_remove)

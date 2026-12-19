@@ -1,4 +1,6 @@
-"""Python module to control Panasonic SMART appliances supporting SAAnet 4 protocol."""
+"""Control Taiwan Panasonic Smart App appliances on the LAN (TaiSEIA 101 over
+the Wi-Fi module's SOAP port) and through the Smart App cloud."""
+__version__ = "2.0.0"
 import asyncio
 import logging
 import time
@@ -31,10 +33,11 @@ class CannotConnect(PanasonicError):
 class panasonic_iot_tw_api:
     """Panasonic SMART appliances control interface with SAAnet 4 protocol."""
 
-    def __init__(self, debug=False):
-        """Initialize the interface."""
+    def __init__(self, debug=False, token_path=None):
+        """Initialize the interface. token_path: file to cache the Smart
+        App token in (default: a file in the temp dir)."""
         self.appliances = None
-        self.core=core(debug)
+        self.core = core(debug, token_path)
         self.local_hosts = {}
         self.cloud_only = set()
         self.local_enabled = False

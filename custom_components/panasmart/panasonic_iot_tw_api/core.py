@@ -112,7 +112,7 @@ def _redact(value):
 
 
 class core:
-    def __init__(self, debug=False):
+    def __init__(self, debug=False, token_path=None):
         self.debug = debug
         self.area_list = []
         self.valid_token = False
@@ -128,7 +128,9 @@ class core:
         self.request_lock = asyncio.Lock()
         self.login_lock = asyncio.Lock()
         self.CPToken = None
-        self.cptoken_path = os.path.join(tempfile.gettempdir(), 'cptoken.json')
+        # Where the Smart App token is cached between restarts. Callers
+        # should pass their own path; the temp dir is only a fallback.
+        self.cptoken_path = token_path or os.path.join(tempfile.gettempdir(), 'cptoken.json')
         self.session = None
         self.devices = []
         # Cloud devices with no command list, waiting for REGISTER.
@@ -251,8 +253,12 @@ class core:
             return False
             
         # Store token to file asynchronously
-        async with aiofiles.open(self.cptoken_path, 'w') as outfile:
-            await outfile.write(json.dumps(response_json))
+        try:
+            async with aiofiles.open(self.cptoken_path, 'w') as outfile:
+                await outfile.write(json.dumps(response_json))
+            os.chmod(self.cptoken_path, 0o600)
+        except OSError as error:
+            _LOGGER.warning("Unable to cache the token in %s: %s", self.cptoken_path, error)
         self.CPToken = response_json.get('CPToken')
         self.refreshToken = response_json.get('RefreshToken')
         self.expireTime = response_json.get('ExpireTime')

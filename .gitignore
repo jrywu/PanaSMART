@@ -2,6 +2,9 @@
 .DS_Store
 __pycache__/
 /custom_components/panasmart/panasonic_iot_tw_api/__pycache__
-custom_components/panasmart/my_pypanasonic_ac_saa4.py
+scripts/my_*.py
 /.Codex
 .pytest_cache/
+*.egg-info/
+dist/
+build/
