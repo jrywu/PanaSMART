@@ -3,19 +3,19 @@
     "step": {
       "user": {
         "title": "Panasonic Smart App 帳號",
-        "description": "帳號可不填。填入後，PanaSMART 會以 Panasonic Smart App 中的名稱列出家電。勾選「不使用帳號，在區域網路設定」則直接在網路上尋找家電的 Wi-Fi 模組。",
+        "description": "帳號可不填。填入後，PanaSMART 會以 Panasonic Smart App 中的名稱列出家電。勾選「不使用帳號，只用本地控制」則直接在網路上尋找家電的 Wi-Fi 模組。",
         "data": {
           "username": "帳號（選填）",
           "password": "密碼（選填）",
-          "manual": "不使用帳號，在區域網路設定"
+          "manual": "不使用帳號，只用本地控制"
         }
       },
       "local": {
-        "title": "區域網路控制",
+        "title": "本地控制",
         "description": "在網路上找到的 Wi-Fi 模組：\n{found}\n\n沒有找到模組的家電會使用雲端。掃描漏掉的模組可填「名稱或 GWID = IP」。",
         "data": {
-          "local_control": "使用區域網路控制",
-          "control": "區域網路連不上時",
+          "local_control": "使用本地控制",
+          "control": "本地連結失敗時",
           "local_hosts": "模組 IP（選填）",
           "cloud_only": "一律使用雲端的家電"
         }
@@ -28,7 +28,7 @@
         }
       },
       "lan": {
-        "title": "區域網路上的家電",
+        "title": "本地網路上的家電",
         "description": "找到的模組：\n{found}\n\n選擇要加入的家電。名稱取自型號與 MAC 末四碼，可在 Home Assistant 中改名。",
         "data": {
           "devices": "家電",
@@ -46,12 +46,12 @@
     "error": {
       "invalid_auth": "帳號或密碼錯誤。",
       "cannot_connect": "無法連線到 Panasonic Smart App 伺服器。",
-      "cloud_credentials_incomplete": "請同時填入帳號與密碼，或勾選區域網路選項。",
+      "cloud_credentials_incomplete": "請同時填入帳號與密碼，或勾選本地控制選項。",
       "unknown": "發生未預期的錯誤。"
     },
     "abort": {
-      "already_configured": "此帳號（或區域網路設定）已經設定過。",
-      "no_devices_found": "區域網路上沒有 Panasonic Wi-Fi 模組回應。",
+      "already_configured": "此帳號（或本地控制設定）已經設定過。",
+      "no_devices_found": "本地網路上沒有 Panasonic Wi-Fi 模組回應。",
       "reauth_successful": "已重新登入。"
     }
   },
@@ -61,8 +61,8 @@
         "title": "PanaSMART 選項",
         "description": "使用中的模組：\n{found}",
         "data": {
-          "local_control": "使用區域網路控制",
-          "control": "區域網路連不上時",
+          "local_control": "使用本地控制",
+          "control": "本地連結失敗時",
           "local_hosts": "模組 IP（「名稱或 GWID = IP」，以逗號分隔）",
           "cloud_only": "一律使用雲端的家電",
           "devices": "家電",
@@ -75,7 +75,7 @@
     "control": {
       "options": {
         "hybrid": "改用雲端",
-        "lan": "只用區域網路（雲端僅列出家電）"
+        "lan": "只用本地控制（雲端僅列出家電）"
       }
     }
   },

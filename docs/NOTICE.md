@@ -1,7 +1,7 @@
 PanaSMART (Home Assistant integration)
 Copyright 2021-2026 Jeremy Wu
 
-This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+This product is licensed under the Apache License, Version 2.0 (see LICENSE.md).
 
 Acknowledgements (reference material; no code was copied unless stated):
 
