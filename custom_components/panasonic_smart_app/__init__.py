@@ -138,7 +138,7 @@ class PanasonicDataUpdateCoordinator(DataUpdateCoordinator):
         """Find each appliance's Wi-Fi module on the LAN and use it first."""
         if not self._local_enabled:
             return
-        await self.api.async_setup_local(self._local_hosts)
+        await self.api.async_setup_local(self._local_hosts, scan=True)
         if self.api.get_local_hosts():
             self.update_interval = self._local_interval
 

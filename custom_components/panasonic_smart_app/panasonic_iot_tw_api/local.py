@@ -19,7 +19,10 @@ The pure functions (frame building and reply parsing) import nothing from
 Home Assistant or aiohttp, so they can be tested on their own.
 """
 import asyncio
+import ipaddress
 import logging
+import socket
+import struct
 import re
 import time
 
@@ -310,6 +313,88 @@ def parse_device_xml(text) -> dict:
     if '-' in udn:
         info['mac'] = mac_from_gwid(udn.rsplit('-', 1)[1])
     return info
+
+
+def parse_route_table(text, max_hosts=1024) -> list:
+    """Directly connected IPv4 networks from /proc/net/route text, skipping
+    loopback, docker/hassio bridges and anything larger than max_hosts."""
+    networks = []
+    for line in (text or '').splitlines()[1:]:
+        parts = line.split()
+        if len(parts) < 8:
+            continue
+        iface, dest, gateway, mask = parts[0], parts[1], parts[2], parts[7]
+        if gateway != '00000000' or dest == '00000000':
+            continue
+        if iface == 'lo' or iface.startswith(('docker', 'hassio', 'veth', 'br-')):
+            continue
+        try:
+            net = ipaddress.ip_network(
+                (socket.inet_ntoa(struct.pack('<I', int(dest, 16))),
+                 socket.inet_ntoa(struct.pack('<I', int(mask, 16)))), strict=False)
+        except (ValueError, OSError):
+            continue
+        if net.num_addresses <= max_hosts and str(net) not in networks:
+            networks.append(str(net))
+    return networks
+
+
+def read_local_networks(path: str = '/proc/net/route') -> list:
+    """The host's directly connected networks (blocking; use an executor)."""
+    try:
+        with open(path, encoding='ascii', errors='replace') as handle:
+            return parse_route_table(handle.read())
+    except OSError:
+        return []
+
+
+async def port_open(host: str, port: int = LOCAL_PORT, timeout: float = 0.6) -> bool:
+    """True when host accepts a TCP connection on port."""
+    try:
+        _, writer = await asyncio.wait_for(
+            asyncio.open_connection(host, port), timeout)
+    except (OSError, asyncio.TimeoutError):
+        return False
+    writer.close()
+    try:
+        await writer.wait_closed()
+    except OSError:
+        pass
+    return True
+
+
+async def scan_networks(networks, port: int = LOCAL_PORT, concurrency: int = 64,
+                        timeout: float = 0.6) -> list:
+    """Find Panasonic modules: hosts with port open whose /device.xml
+    answers, plus their REGISTER answer when they give one. Read-only.
+    Returns [{'host', 'mac', 'xml', 'register'}], sorted by address."""
+    hosts = []
+    for network in networks:
+        net = ipaddress.ip_network(network, strict=False)
+        hosts.extend(str(ip) for ip in net.hosts())
+    semaphore = asyncio.Semaphore(concurrency)
+
+    async def probe(host):
+        async with semaphore:
+            if not await port_open(host, port, timeout):
+                return None
+        module = LocalModule(host, port)
+        try:
+            xml = await module.device_xml()
+        except LocalError:
+            return None
+        found = {'host': host, 'mac': xml.get('mac', ''), 'xml': xml,
+                 'register': None}
+        try:
+            found['register'] = await module.register()
+        except LocalError as err:
+            _LOGGER.debug('%s: no REGISTER answer: %s', host, err)
+        return found
+
+    results = await asyncio.gather(*(probe(h) for h in hosts))
+    found = [r for r in results if r]
+    found.sort(key=lambda r: ipaddress.ip_address(r['host']))
+    return found
 
 
 # ---- async client ----------------------------------------------------------

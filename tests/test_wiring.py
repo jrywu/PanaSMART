@@ -22,6 +22,12 @@ from custom_components.panasonic_smart_app.panasonic_iot_tw_api.core import (  #
     DEHUMIDIFIER_COMMAND_LIST)
 import custom_components.panasonic_smart_app as integration  # noqa: E402
 
+@pytest.fixture(autouse=True)
+def no_real_scan(monkeypatch):
+    """Never scan the test machine's own networks."""
+    monkeypatch.setattr(libapi, 'read_local_networks', lambda: [])
+
+
 ARP = """IP address       HW type     Flags       HW address            Mask     Device
 192.168.21.189   0x1         0x2         02:a0:b0:00:00:01     *        enp0s19
 192.168.21.194   0x1         0x2         02:a0:b0:00:00:03     *        enp0s19

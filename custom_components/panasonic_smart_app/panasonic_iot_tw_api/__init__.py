@@ -4,7 +4,8 @@ import logging
 import time
 from .core import core
 from .local import (
-    LocalError, LocalModule, mac_from_gwid, parse_local_hosts, read_arp_table)
+    LocalError, LocalModule, mac_from_gwid, parse_local_hosts, read_arp_table,
+    read_local_networks, scan_networks)
 from .PanasonicAppliance import PanasonicAppliance as Appliance
 
 _LOGGER = logging.getLogger(__name__)
@@ -23,6 +24,7 @@ class panasonic_iot_tw_api:
         self.local_hosts = {}
         self.local_enabled = False
         self._last_local_scan = None
+        self.scanned_hosts = {}
         
         
     async def init(self, username, password, session=None, host=PANASMARTHOST):
@@ -33,19 +35,35 @@ class panasonic_iot_tw_api:
         """Talk to the module with this GWID on the LAN at host (None turns it off)."""
         self.core.set_local_host(gwid, host)
 
-    async def async_setup_local(self, hosts=None, arp=None):
+    async def async_scan_local(self, networks=None):
+        """Scan networks (default: the host's directly connected ones) for
+        modules. Read-only. Returns [{'host', 'mac', 'xml', 'register'}] and
+        remembers MAC -> host so resolving can use it like the ARP table."""
+        if networks is None:
+            loop = asyncio.get_running_loop()
+            networks = await loop.run_in_executor(None, read_local_networks)
+        found = await scan_networks(networks)
+        self.scanned_hosts = {f['mac']: f['host'] for f in found if f['mac']}
+        return found
+
+    async def async_setup_local(self, hosts=None, arp=None, scan=False,
+                                networks=None):
         """Turn on local control: find each appliance's Wi-Fi module on the
         LAN and use it first, with the cloud as fallback.
 
         hosts: {name or GWID: ip} or the same as 'key = ip, ...' text; these
         win over the ARP table. arp: {mac: ip} to use instead of reading
-        /proc/net/arp. Returns {appliance name: ip} for the modules in use.
+        /proc/net/arp. scan: also scan networks (default: the host's directly
+        connected ones) when ARP and hosts leave an appliance without a module. Returns {appliance name: ip} for the modules in use.
         """
         if isinstance(hosts, str):
             hosts = parse_local_hosts(hosts)
         self.local_hosts = dict(hosts or {})
         self.local_enabled = True
-        await self.async_resolve_local(arp=arp, initial=True)
+        await self.async_resolve_local(arp=arp, initial=not scan)
+        if scan and any(not a.get_local_host() for a in self.appliances or []):
+            await self.async_scan_local(networks)
+            await self.async_resolve_local(arp=arp, initial=True)
         return self.get_local_hosts()
 
     async def async_maintain_local(self, arp=None):
@@ -76,7 +94,8 @@ class panasonic_iot_tw_api:
             mac = mac_from_gwid(gwid)
             ip = (self.local_hosts.get(gwid) or
                   self.local_hosts.get(appliance.get_name()) or
-                  arp.get(mac))
+                  arp.get(mac) or
+                  self.scanned_hosts.get(mac))
             if not ip:
                 if initial:
                     _LOGGER.info("%s: no module found on the LAN, using the cloud.",

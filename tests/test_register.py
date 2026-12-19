@@ -45,3 +45,42 @@ def test_dehumidifier_registers_decode():
     assert studio['services'][0x1D]['writable']
     assert local.enum_values(living['services'][0x04]) == list(range(7))
     assert set(studio['services']) == {0, 1, 2, 4, 7, 9, 0x0A, 0x0D, 0x0E, 0x12, 0x18, 0x1D}
+
+
+ROUTE = """Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT
+enp0s18\t00000000\t0114A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0
+enp0s18\t0014A8C0\t00000000\t0001\t0\t0\t100\t00FFFFFF\t0\t0\t0
+enp0s19\t0015A8C0\t00000000\t0001\t0\t0\t100\t00FFFFFF\t0\t0\t0
+docker0\t000011AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0
+hassio\t00001EAC\t00000000\t0001\t0\t0\t0\t0000FEFF\t0\t0\t0
+big\t0000000A\t00000000\t0001\t0\t0\t0\t000000FF\t0\t0\t0
+"""
+
+
+def test_route_table_networks():
+    assert local.parse_route_table(ROUTE) == ['192.168.20.0/24', '192.168.21.0/24']
+
+
+def test_scan_finds_modules(monkeypatch):
+    import asyncio
+
+    async def port_open(host, port=local.LOCAL_PORT, timeout=0.6):
+        return host in ('192.168.21.189', '192.168.21.5', '192.168.21.190')
+
+    async def device_xml(self):
+        if self.host == '192.168.21.5':
+            raise local.LocalError('not a module')
+        return {'mac': {'192.168.21.189': '02a0b0000001',
+                        '192.168.21.190': '02a0b0000002'}[self.host]}
+
+    async def register(self):
+        if self.host == '192.168.21.190':
+            raise local.LocalRefused('no')
+        return local.parse_register(local.parse_reply(body(STUDIO_DEHUMI)))
+    monkeypatch.setattr(local, 'port_open', port_open)
+    monkeypatch.setattr(local.LocalModule, 'device_xml', device_xml)
+    monkeypatch.setattr(local.LocalModule, 'register', register)
+    found = asyncio.run(local.scan_networks(['192.168.21.0/24']))
+    assert [f['host'] for f in found] == ['192.168.21.189', '192.168.21.190']
+    assert found[0]['register']['model'] == 'FYTW-13210119'
+    assert found[1]['register'] is None
