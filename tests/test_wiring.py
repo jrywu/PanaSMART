@@ -11,7 +11,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
 
 from custom_components.panasonic_smart_app import (  # noqa: E402
     PanasonicDataUpdateCoordinator, parse_local_hosts)
-from custom_components.panasonic_smart_app import config_flow  # noqa: E402,F401
+from custom_components.panasonic_smart_app import config_flow  # noqa: E402
 from custom_components.panasonic_smart_app.panasonic_iot_tw_api import local  # noqa: E402
 from custom_components.panasonic_smart_app.panasonic_iot_tw_api.core import core  # noqa: E402
 from custom_components.panasonic_smart_app.panasonic_iot_tw_api.PanasonicAppliance import (  # noqa: E402
@@ -101,3 +101,89 @@ def test_dehumidifier_update_through_local(monkeypatch):
     status = studio.get_status()
     assert status['power'] == 'on' and status['humidity'] == 57
     assert status['target_humidity'] == 60 and status['tank_full'] is False
+
+
+def _coord(appliances, c, **opts):
+    coord = object.__new__(PanasonicDataUpdateCoordinator)
+    coord.hass = FakeHass()
+    coord.api = FakeApi(appliances, c)
+    coord._local_enabled = opts.get('enabled', True)
+    coord._local_hosts = opts.get('hosts', {})
+    coord._local_interval = timedelta(seconds=30)
+    coord.update_interval = timedelta(minutes=5)
+    coord._last_local_scan = None
+    return coord
+
+
+def test_local_disabled_keeps_cloud_interval(monkeypatch):
+    c, studio = make('02a0b0000001', 'DehumiStudio')
+    monkeypatch.setattr(integration, 'read_arp_table', lambda: local.parse_arp_table(ARP))
+    coord = _coord([studio], c, enabled=False)
+    asyncio.run(coord.async_setup_local())
+    assert studio.get_local_host() is None and coord.update_interval == timedelta(minutes=5)
+
+
+def test_no_module_found_keeps_cloud_interval(monkeypatch):
+    c, studio = make('02a0b0000001', 'DehumiStudio')
+    monkeypatch.setattr(integration, 'read_arp_table', lambda: {})
+    coord = _coord([studio], c)
+    asyncio.run(coord.async_setup_local())
+    assert studio.get_connection() == 'cloud' and coord.update_interval == timedelta(minutes=5)
+
+
+def test_wrong_mac_at_ip_is_not_used(monkeypatch):
+    c, studio = make('02a0b0000001', 'DehumiStudio')
+    monkeypatch.setattr(integration, 'read_arp_table', lambda: {})
+
+    async def other_device(self):
+        return {'mac': '02a0b0000002'}
+    monkeypatch.setattr(local.LocalModule, 'device_xml', other_device)
+    coord = _coord([studio], c, hosts={'DehumiStudio': '192.168.21.190'})
+    asyncio.run(coord.async_setup_local())
+    assert studio.get_local_host() is None
+
+
+def test_failing_module_is_looked_up_again(monkeypatch):
+    c, studio = make('02a0b0000001', 'DehumiStudio')
+    c.set_local_host('02a0b0000001', '192.168.21.189')
+    c.get_local_module(studio.device).failures = 3
+    monkeypatch.setattr(integration, 'read_arp_table', lambda: {'02a0b0000001': '192.168.21.201'})
+
+    async def xml(self):
+        return {'mac': '02a0b0000001'}
+    monkeypatch.setattr(local.LocalModule, 'device_xml', xml)
+    coord = _coord([studio], c)
+    asyncio.run(coord._async_resolve_local())
+    assert studio.get_local_host() == '192.168.21.201' and studio.get_connection() == 'local'
+
+
+def test_power_log_stays_on_five_minutes(monkeypatch):
+    c, studio = make('02a0b0000001', 'DehumiStudio')
+    coord = _coord([studio], c)
+    coord._force_next_update = False
+    coord._power_logs = {}
+    coord._last_power_log_refresh = None
+    calls = {'status': 0, 'power': 0}
+
+    async def status(force):
+        calls['status'] += 1
+
+    async def power():
+        calls['power'] += 1
+        coord._last_power_log_refresh = datetime.now()
+    monkeypatch.setattr(coord, '_async_update_status', status)
+    monkeypatch.setattr(coord, '_async_update_power_log', power)
+    asyncio.run(coord._async_update_data())
+    asyncio.run(coord._async_update_data())
+    assert calls == {'status': 2, 'power': 1}
+    coord._last_power_log_refresh = datetime.now() - timedelta(minutes=6)
+    asyncio.run(coord._async_update_data())
+    assert calls['power'] == 2
+
+
+def test_options_flow_schema():
+    import inspect
+    flow = config_flow.PanaSMARTOptionsFlow()
+    assert inspect.iscoroutinefunction(flow.async_step_init)
+    assert config_flow.panaSMARTCongfiFlowHandler.async_get_options_flow(None).__class__ is \
+        config_flow.PanaSMARTOptionsFlow
