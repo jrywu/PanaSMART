@@ -318,3 +318,9 @@ class PanasonicClimate(CoordinatorEntity, ClimateEntity):
             "model": self._api.get_model(),
             "sw_version": "0.0",
         }
+
+
+if not hasattr(ClimateEntity, "native_temperature_unit"):
+    # Home Assistant before 2026.12 reads the plain property names.
+    for _name in ("temperature_unit", "current_temperature", "target_temperature"):
+        setattr(PanasonicClimate, _name, getattr(PanasonicClimate, f"native_{_name}"))

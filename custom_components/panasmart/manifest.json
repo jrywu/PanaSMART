@@ -10,11 +10,11 @@
   "integration_type": "hub",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/jrywu/PanaSMART/issues",
+  "loggers": [
+    "pypanasmart"
+  ],
   "requirements": [
     "pypanasmart==2.1.1"
   ],
-  "version": "2.1.0",
-  "loggers": [
-    "pypanasmart"
-  ]
+  "version": "2.1.0"
 }
