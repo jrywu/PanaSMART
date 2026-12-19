@@ -277,9 +277,15 @@ class PanasonicFeatureSensor(PanasonicFeatureEntity, SensorEntity):
     def __init__(self, coordinator, appliance, feature):
         super().__init__(coordinator, appliance, feature)
         self._attr_native_unit_of_measurement = feature.unit
-        if feature.device_class:
+        if feature.device_class == 'enum':
+            # Option keys from the library, translated in strings.json.
+            self._attr_device_class = SensorDeviceClass.ENUM
+            self._attr_options = list(dict.fromkeys(
+                (feature.options or {}).values()))
+        elif feature.device_class:
             self._attr_device_class = SensorDeviceClass(feature.device_class)
-            self._attr_state_class = _StateClass.MEASUREMENT
+            self._attr_state_class = _StateClass(
+                feature.extra.get('state_class', 'measurement'))
 
     @property
     def native_value(self):

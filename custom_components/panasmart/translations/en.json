@@ -119,6 +119,18 @@
       },
       "pm25_when_off": {
         "name": "PM2.5 sampling when off"
+      },
+      "power": {
+        "name": "Power"
+      },
+      "eco": {
+        "name": "ECO"
+      },
+      "ice_making_stop": {
+        "name": "Stop ice making"
+      },
+      "quick_ice": {
+        "name": "Quick ice"
       }
     },
     "number": {
@@ -127,6 +139,9 @@
       },
       "off_timer": {
         "name": "Off timer"
+      },
+      "run_time": {
+        "name": "Run time"
       }
     },
     "select": {
@@ -153,6 +168,74 @@
           "off": "Off",
           "auto": "Auto"
         }
+      },
+      "fan_speed": {
+        "name": "Fan speed",
+        "state": {
+          "auto": "Auto",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "ventilation_mode": {
+        "name": "Ventilation mode",
+        "state": {
+          "heat_exchange": "Heat exchange",
+          "normal": "Normal"
+        }
+      },
+      "filter_replace_cycle": {
+        "name": "Filter replacement cycle",
+        "state": {
+          "cycle_120": "120",
+          "cycle_150": "150",
+          "cycle_180": "180"
+        }
+      },
+      "dry_mode": {
+        "name": "Drying mode",
+        "state": {
+          "standard": "Standard",
+          "thick": "Thick items",
+          "long": "Long",
+          "short": "Short",
+          "reserved": "Reserved"
+        }
+      },
+      "freezer_setting": {
+        "name": "Freezer",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "fridge_setting": {
+        "name": "Fridge",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "partial_freeze_setting": {
+        "name": "Partial freeze",
+        "state": {
+          "ice_temperature": "Ice temperature",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "fresh_freeze": {
+        "name": "Fresh freeze",
+        "state": {
+          "normal": "Normal",
+          "cool": "Cool",
+          "quick_cool": "Quick cool",
+          "quick_freeze": "Quick freeze"
+        }
       }
     },
     "binary_sensor": {
@@ -161,11 +244,20 @@
       },
       "tank_full": {
         "name": "Tank is full"
+      },
+      "defrosting": {
+        "name": "Defrosting"
       }
     },
     "button": {
       "filter_reset": {
         "name": "Filter cleaned"
+      },
+      "filter_clean_reset": {
+        "name": "Reset filter cleaning time"
+      },
+      "filter_replace_reset": {
+        "name": "Reset filter replacement time"
       }
     },
     "sensor": {
@@ -207,6 +299,85 @@
       },
       "energy": {
         "name": "Energy"
+      },
+      "pm25_level": {
+        "name": "PM2.5 level"
+      },
+      "odor_level": {
+        "name": "Odor level"
+      },
+      "filter_clean_remaining": {
+        "name": "Filter cleaning due in"
+      },
+      "filter_replace_remaining": {
+        "name": "Filter replacement due in"
+      },
+      "run_state": {
+        "name": "Status",
+        "state": {
+          "stopped": "Stopped",
+          "paused": "Paused",
+          "running": "Running",
+          "standby": "Standby",
+          "scheduled": "Scheduled",
+          "finished": "Finished"
+        }
+      },
+      "heater": {
+        "name": "Heater",
+        "state": {
+          "low": "Low",
+          "high": "High"
+        }
+      },
+      "remaining_time": {
+        "name": "Remaining time"
+      },
+      "dry_state": {
+        "name": "Drying state",
+        "state": {
+          "fan": "Fan",
+          "drying": "Drying"
+        }
+      },
+      "temperature": {
+        "name": "Temperature"
+      },
+      "energy_total": {
+        "name": "Total energy"
+      },
+      "reservation_remaining": {
+        "name": "Time to scheduled start"
+      },
+      "stage": {
+        "name": "Stage"
+      },
+      "course": {
+        "name": "Course"
+      },
+      "winter_mode": {
+        "name": "Winter mode",
+        "state": {
+          "inactive": "Inactive",
+          "active": "Active",
+          "available": "Available"
+        }
+      },
+      "shopping_mode": {
+        "name": "Shopping mode",
+        "state": {
+          "inactive": "Inactive",
+          "active": "Active",
+          "available": "Available"
+        }
+      },
+      "away_mode": {
+        "name": "Away mode",
+        "state": {
+          "inactive": "Inactive",
+          "active": "Active",
+          "available": "Available"
+        }
       }
     },
     "fan": {

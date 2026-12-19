@@ -11,9 +11,9 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/jrywu/PanaSMART/issues",
   "requirements": [
-    "pypanasmart==2.0.0"
+    "pypanasmart==2.1.0"
   ],
-  "version": "2.0.0",
+  "version": "2.1.0",
   "loggers": [
     "pypanasmart"
   ]

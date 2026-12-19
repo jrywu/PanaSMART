@@ -135,3 +135,62 @@ async def test_temperature_is_rounded(hass):
     ent.buffer_inside_temp[:] = [20.0, 21.0]
     value = ent.get("attr_inside_temperature")
     assert value == round(value, 1)
+
+
+async def test_new_device_types_from_catalog(hass):
+    """A purifier and a washer, known only from the bundled catalog."""
+    from pypanasmart.PanasonicAppliance import PanasonicAppliance
+    api = PanaSmart()
+    units = {
+        'LHW': ('Purifier', 'AABBCCDDEE01',
+                {0x00: 1, 0x01: 3, 0x07: 1, 0x50: 12, 0x51: 1, 0x52: 2, 0x53: 0}),
+        'KBS': ('Washer', 'AABBCCDDEE02',
+                {0x50: 2, 0x54: 5, 0x55: 16, 0x13: 42, 0x15: 0, 0x19: 0}),
+    }
+
+    async def init_local_only(networks=None, names=None):
+        api.appliances = []
+        for model_type, (name, gwid, states) in units.items():
+            command_list = catalog.bundled_command_list(model_type)
+            dev = {'DeviceID': 1, 'DeviceType': command_list['DeviceType'],
+                   'NickName': name, 'AreaID': None, 'ModelType': model_type,
+                   'Model': model_type, 'GWID': gwid, 'auth': '',
+                   'CommandList': command_list}
+            api.core.local_modules[gwid] = FakeModule(states)
+            api.appliances.append(PanasonicAppliance(dev, api.core))
+        api.core.cloud_control = False
+        return api.appliances
+
+    async def nothing(*a, **k):
+        return {}
+    api.async_init_local_only = init_local_only
+    api.async_setup_local = nothing
+    api.async_maintain_local = nothing
+
+    hass.config.language = "zh-Hant"
+    entry = MockConfigEntry(domain=DOMAIN, data={"mode": "local"},
+                            options={"control": "lan"}, unique_id="local")
+    entry.add_to_hass(hass)
+    with patch("custom_components.panasmart.PanaSmart", return_value=api):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    reg_ = er.async_get(hass)
+    ids = {e.unique_id: e.entity_id for e in
+           er.async_entries_for_config_entry(reg_, entry.entry_id)}
+    purifier, washer = (a.get_id() for a in api.appliances)
+    fan = hass.states.get(ids[f"{purifier}.fan_speed"])
+    assert fan.state == "medium"
+    assert fan.attributes["options"] == ["auto", "low", "medium", "high"]
+    assert fan.attributes["friendly_name"] == "Purifier 風量"
+    assert hass.states.get(ids[f"{purifier}.power"]).state == "on"
+    assert hass.states.get(ids[f"{purifier}.pm25"]).state == "12"
+    run = hass.states.get(ids[f"{washer}.run_state"])
+    assert run.state == "running"
+    assert run.attributes["options"] == ["standby", "running", "scheduled", "finished"]
+    assert hass.states.get(ids[f"{washer}.course"]).state == "夜靜行程"
+    assert hass.states.get(ids[f"{washer}.stage"]).state == "脫水"
+    assert hass.states.get(ids[f"{washer}.remaining_time"]).state == "42"
+    # No write entities for a washer.
+    assert not any(e.startswith(("switch.", "select.", "number.", "button."))
+                   for u, e in ids.items() if u.startswith(washer))

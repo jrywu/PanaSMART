@@ -119,6 +119,18 @@
       },
       "pm25_when_off": {
         "name": "PM2.5 關機偵測"
+      },
+      "power": {
+        "name": "電源"
+      },
+      "eco": {
+        "name": "ECO"
+      },
+      "ice_making_stop": {
+        "name": "製冰停止"
+      },
+      "quick_ice": {
+        "name": "快速製冰"
       }
     },
     "number": {
@@ -127,6 +139,9 @@
       },
       "off_timer": {
         "name": "時間到關"
+      },
+      "run_time": {
+        "name": "運轉時間"
       }
     },
     "select": {
@@ -153,6 +168,74 @@
           "off": "關",
           "auto": "自動"
         }
+      },
+      "fan_speed": {
+        "name": "風量",
+        "state": {
+          "auto": "自動",
+          "low": "弱",
+          "medium": "中",
+          "high": "強"
+        }
+      },
+      "ventilation_mode": {
+        "name": "換氣模式",
+        "state": {
+          "heat_exchange": "全熱換氣",
+          "normal": "普通換氣"
+        }
+      },
+      "filter_replace_cycle": {
+        "name": "過濾器更換週期",
+        "state": {
+          "cycle_120": "120",
+          "cycle_150": "150",
+          "cycle_180": "180"
+        }
+      },
+      "dry_mode": {
+        "name": "運轉模式",
+        "state": {
+          "standard": "標準",
+          "thick": "厚物",
+          "long": "長時間",
+          "short": "短時間",
+          "reserved": "預留"
+        }
+      },
+      "freezer_setting": {
+        "name": "冷凍庫溫設定",
+        "state": {
+          "low": "弱",
+          "medium": "中",
+          "high": "強"
+        }
+      },
+      "fridge_setting": {
+        "name": "冷藏庫溫設定",
+        "state": {
+          "low": "弱",
+          "medium": "中",
+          "high": "強"
+        }
+      },
+      "partial_freeze_setting": {
+        "name": "微凍結室溫設定",
+        "state": {
+          "ice_temperature": "冰溫",
+          "low": "弱",
+          "medium": "中",
+          "high": "強"
+        }
+      },
+      "fresh_freeze": {
+        "name": "新鮮急凍結",
+        "state": {
+          "normal": "通常",
+          "cool": "冷卻",
+          "quick_cool": "急冷",
+          "quick_freeze": "急凍"
+        }
       }
     },
     "binary_sensor": {
@@ -161,11 +244,20 @@
       },
       "tank_full": {
         "name": "水箱已滿"
+      },
+      "defrosting": {
+        "name": "除霜中"
       }
     },
     "button": {
       "filter_reset": {
         "name": "濾網已清洗"
+      },
+      "filter_clean_reset": {
+        "name": "清潔時間重置"
+      },
+      "filter_replace_reset": {
+        "name": "更換時間重置"
       }
     },
     "sensor": {
@@ -207,6 +299,85 @@
       },
       "energy": {
         "name": "累積用電量"
+      },
+      "pm25_level": {
+        "name": "PM2.5 等級"
+      },
+      "odor_level": {
+        "name": "異味等級"
+      },
+      "filter_clean_remaining": {
+        "name": "過濾器清掃剩餘時間"
+      },
+      "filter_replace_remaining": {
+        "name": "過濾器更換剩餘時間"
+      },
+      "run_state": {
+        "name": "運轉狀態",
+        "state": {
+          "stopped": "停止中",
+          "paused": "暫停",
+          "running": "動作中",
+          "standby": "待機中",
+          "scheduled": "預約中",
+          "finished": "終了"
+        }
+      },
+      "heater": {
+        "name": "加熱狀態",
+        "state": {
+          "low": "弱",
+          "high": "強"
+        }
+      },
+      "remaining_time": {
+        "name": "剩餘時間"
+      },
+      "dry_state": {
+        "name": "乾燥狀態",
+        "state": {
+          "fan": "送風",
+          "drying": "乾衣"
+        }
+      },
+      "temperature": {
+        "name": "溫度"
+      },
+      "energy_total": {
+        "name": "累計耗電"
+      },
+      "reservation_remaining": {
+        "name": "預約殘時間"
+      },
+      "stage": {
+        "name": "工程訊息"
+      },
+      "course": {
+        "name": "行程"
+      },
+      "winter_mode": {
+        "name": "冬季模式",
+        "state": {
+          "inactive": "未啟動",
+          "active": "啟動中",
+          "available": "可啟動"
+        }
+      },
+      "shopping_mode": {
+        "name": "購物模式",
+        "state": {
+          "inactive": "未啟動",
+          "active": "啟動中",
+          "available": "可啟動"
+        }
+      },
+      "away_mode": {
+        "name": "外出模式",
+        "state": {
+          "inactive": "未啟動",
+          "active": "啟動中",
+          "available": "可啟動"
+        }
       }
     },
     "fan": {
