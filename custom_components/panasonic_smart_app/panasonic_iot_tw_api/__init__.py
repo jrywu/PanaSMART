@@ -3,6 +3,8 @@ import asyncio
 import logging
 import time
 from .core import core
+from .catalog import device_from_scan
+from .PanasonicAppliance import PanasonicAppliance
 from .local import (
     LocalError, LocalModule, mac_from_gwid, parse_local_hosts, read_arp_table,
     read_local_networks, scan_networks)
@@ -14,6 +16,18 @@ PANASMARTHOST = 'ems2.panasonic.com.tw'
 LOCAL_RESCAN_SECONDS = 600
 LOCAL_FAILURES_BEFORE_RESCAN = 3
 
+class PanasonicError(Exception):
+    """Base error of this library."""
+
+
+class AuthError(PanasonicError):
+    """The Smart App server rejected the account or password."""
+
+
+class CannotConnect(PanasonicError):
+    """The Smart App server could not be reached or gave no usable answer."""
+
+
 class panasonic_iot_tw_api:
     """Panasonic SMART appliances control interface with SAAnet 4 protocol."""
 
@@ -22,6 +36,7 @@ class panasonic_iot_tw_api:
         self.appliances = None
         self.core=core(debug)
         self.local_hosts = {}
+        self.cloud_only = set()
         self.local_enabled = False
         self._last_local_scan = None
         self.scanned_hosts = {}
@@ -30,6 +45,17 @@ class panasonic_iot_tw_api:
     async def init(self, username, password, session=None, host=PANASMARTHOST):
         self.appliances = await self.core.init(username, password, session, host)
         return self.appliances
+
+    async def async_login(self, username, password, session=None,
+                          host=PANASMARTHOST):
+        """Sign in and list the appliances, raising AuthError or
+        CannotConnect instead of returning None."""
+        appliances = await self.init(username, password, session, host)
+        if appliances is None:
+            if getattr(self.core, 'last_login_error', None) == 'auth':
+                raise AuthError('account or password rejected')
+            raise CannotConnect('no appliance list from the server')
+        return appliances
 
     def set_local_host(self, gwid, host):
         """Talk to the module with this GWID on the LAN at host (None turns it off)."""
@@ -47,7 +73,7 @@ class panasonic_iot_tw_api:
         return found
 
     async def async_setup_local(self, hosts=None, arp=None, scan=False,
-                                networks=None):
+                                networks=None, cloud_only=None):
         """Turn on local control: find each appliance's Wi-Fi module on the
         LAN and use it first, with the cloud as fallback.
 
@@ -59,9 +85,12 @@ class panasonic_iot_tw_api:
         if isinstance(hosts, str):
             hosts = parse_local_hosts(hosts)
         self.local_hosts = dict(hosts or {})
+        self.cloud_only = {str(g).upper() for g in cloud_only or []}
         self.local_enabled = True
         await self.async_resolve_local(arp=arp, initial=not scan)
-        if scan and any(not a.get_local_host() for a in self.appliances or []):
+        if scan and any(not a.get_local_host() and
+                        str(a.get_gwid()).upper() not in self.cloud_only
+                        for a in self.appliances or []):
             await self.async_scan_local(networks)
             await self.async_resolve_local(arp=arp, initial=True)
         return self.get_local_hosts()
@@ -87,6 +116,8 @@ class panasonic_iot_tw_api:
             loop = asyncio.get_running_loop()
             arp = await loop.run_in_executor(None, read_arp_table)
         for appliance in self.appliances or []:
+            if str(appliance.get_gwid()).upper() in self.cloud_only:
+                continue
             module = self.core.get_local_module(appliance.device)
             if module is not None and module.failures < LOCAL_FAILURES_BEFORE_RESCAN:
                 continue
@@ -125,6 +156,36 @@ class panasonic_iot_tw_api:
         """{appliance name: ip} for appliances using a LAN module."""
         return {a.get_name(): a.get_local_host()
                 for a in self.appliances or [] if a.get_local_host()}
+
+    async def async_init_local_only(self, networks=None, names=None):
+        """No cloud account: scan the LAN and make an appliance for every
+        module that answers REGISTER. names: {GWID: name}. Returns them."""
+        found = await self.async_scan_local(networks)
+        names = {str(k).upper(): v for k, v in (names or {}).items()}
+        self.appliances = []
+        for item in found:
+            device = device_from_scan(item, names.get((item.get('mac') or '').upper()))
+            if device is None:
+                continue
+            self.appliances.append(PanasonicAppliance(device, self.core))
+            self.set_local_host(device['GWID'], item['host'])
+        self.local_enabled = True
+        self.core.cloud_control = False
+        return self.appliances
+
+    def set_cloud_control(self, enabled):
+        """False keeps status and control on the LAN even with an account
+        (the cloud then only lists devices and gives names)."""
+        self.core.cloud_control = bool(enabled)
+
+    def select_appliances(self, gwids):
+        """Keep only the appliances whose GWID is in gwids (None keeps all)."""
+        if gwids is None or self.appliances is None:
+            return self.appliances
+        wanted = {str(g).upper() for g in gwids}
+        self.appliances = [a for a in self.appliances
+                           if str(a.get_gwid()).upper() in wanted]
+        return self.appliances
 
     def get_all_appliances(self):
         """Get all discovered appliances object list."""

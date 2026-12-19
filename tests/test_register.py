@@ -84,3 +84,63 @@ def test_scan_finds_modules(monkeypatch):
     assert [f['host'] for f in found] == ['192.168.21.189', '192.168.21.190']
     assert found[0]['register']['model'] == 'FYTW-13210119'
     assert found[1]['register'] is None
+
+
+def test_command_list_from_uj_register_matches_hardcoded_essentials():
+    from custom_components.panasonic_smart_app.panasonic_iot_tw_api import catalog
+    from custom_components.panasonic_smart_app.panasonic_iot_tw_api.core import core
+    from custom_components.panasonic_smart_app.panasonic_iot_tw_api.PanasonicAppliance import (
+        PanasonicAppliance)
+    reg = local.parse_register(local.parse_reply(body(WORKBENCH)))
+    found = {'host': '192.168.21.190', 'mac': '02a0b0000002', 'register': reg}
+    dev = catalog.device_from_scan(found)
+    assert dev['NickName'] == 'UJ 0002' and dev['GWID'] == '02A0B0000002'
+    cmds = {c['CommandType']: c for c in dev['CommandList']['list']}
+    assert cmds['0x03']['Parameters'] == [['Min', 16], ['Max', 30]]
+    assert cmds['0x02']['Parameters'] == [['Auto', 0], ['Min', 1], ['Max', 5]]
+    assert cmds['0x0B']['Parameters'] == [['Min', 0], ['Max', 1440]]
+    assert [p[1] for p in cmds['0x01']['Parameters']] == [0, 1, 2, 3, 4]
+    a = PanasonicAppliance(dev, core())
+    assert a.get_temp_min() == 16 and a.get_temp_max() == 30
+    assert a.get_fan_mode_list() == ['auto', '1', '2', '3', '4', '5']
+    assert a.get_swing_mode_list()[0] == 'auto'
+    assert a.get_operation_mode_list() == ['off', 'cool', 'dry', 'fan', 'auto', 'heat']
+
+
+def test_command_list_from_dehumidifier_register():
+    from custom_components.panasonic_smart_app.panasonic_iot_tw_api import catalog
+    from custom_components.panasonic_smart_app.panasonic_iot_tw_api.core import core
+    from custom_components.panasonic_smart_app.panasonic_iot_tw_api.PanasonicAppliance import (
+        PanasonicAppliance)
+    reg = local.parse_register(local.parse_reply(body(LIVING_DEHUMI)))
+    dev = catalog.device_from_scan({'host': 'x', 'mac': '02a0b0000003', 'register': reg})
+    a = PanasonicAppliance(dev, core())
+    assert a.humidity_mode_list[0] == '40%' and a.humidity_mode_list[-1] == '70%'
+    assert a.get_fan_mode_list() == ['自動', '弱', '中', '強']
+    assert '智慧節能' in a.get_preset_mode_list()
+
+
+def test_local_only_never_uses_cloud(monkeypatch):
+    import asyncio
+    from custom_components.panasonic_smart_app.panasonic_iot_tw_api import panasonic_iot_tw_api
+    reg = local.parse_register(local.parse_reply(body(LIVING_DEHUMI)))
+
+    async def scan(networks, **kw):
+        return [{'host': '192.168.21.194', 'mac': '02a0b0000003', 'xml': {}, 'register': reg}]
+    lib = sys.modules['custom_components.panasonic_smart_app.panasonic_iot_tw_api']
+    monkeypatch.setattr(lib, 'scan_networks', scan)
+    api = panasonic_iot_tw_api()
+    apps = asyncio.run(api.async_init_local_only(networks=['192.168.21.0/24'],
+                                                 names={'02A0B0000003': 'DehumiLiving'}))
+    assert [a.get_name() for a in apps] == ['DehumiLiving']
+    assert apps[0].get_local_host() == '192.168.21.194'
+
+    async def no_cloud(*a, **k):
+        raise AssertionError('cloud used')
+    monkeypatch.setattr(api.core, 'check_access_token', no_cloud)
+
+    async def down(self, max_age=2.0):
+        raise local.LocalError('down')
+    monkeypatch.setattr(local.LocalModule, 'read_all', down)
+    assert asyncio.run(api.core.device_status(apps[0].device, [0x00])) is None
+    assert asyncio.run(apps[0].async_update_energy()) is False

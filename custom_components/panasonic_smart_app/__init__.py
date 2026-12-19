@@ -5,18 +5,20 @@ from datetime import datetime, timedelta
 
 import voluptuous as vol
 
-from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_USERNAME, CONF_PASSWORD, CONF_HOST
 import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .panasonic_iot_tw_api import panasonic_iot_tw_api
+from .panasonic_iot_tw_api import AuthError, CannotConnect, panasonic_iot_tw_api
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 
 from homeassistant.core import HomeAssistant
 from homeassistant.const import Platform
 
 from .const import (
+    CONF_CLOUD_ONLY, CONF_CONTROL, CONF_DEVICES, CONF_MODE, CONTROL_LAN, MODE_LOCAL,
     CONF_LOCAL_CONTROL, CONF_LOCAL_HOSTS, CONF_LOCAL_INTERVAL, DATA_API,
     DATA_COORDINATOR, DEFAULT_LOCAL_INTERVAL, DOMAIN,
     STATUS_UPDATE_INTERVAL)
@@ -32,41 +34,30 @@ PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR,
              Platform.CLIMATE, Platform.HUMIDIFIER, Platform.FAN]
 
 
-CONFIG_SCHEMA = vol.Schema({
-    DOMAIN: vol.Schema({
-        vol.Required(CONF_USERNAME): cv.string,
-        vol.Required(CONF_PASSWORD): cv.string,
-        vol.Optional(CONF_HOST, default='ems2.panasonic.com.tw'): cv.string,
-    })
-}, extra=vol.ALLOW_EXTRA)
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-
-async def async_setup(hass, config):
-    """Establish connection to Panasonic cloud server and
-        discover connected devices in the specified account."""
-    _LOGGER.debug("panasonic_smart_app.async_setup()")
-    conf = config.get(DOMAIN)
-    if conf is None:  #No user/passwd set in configuration.yaml.  Set api=noe and try to get user/passwd from config entry later
-        hass.data.setdefault(DOMAIN, {}).update({DATA_API: None})
-        return True
-    pana_api = await pana_api_setup(hass, conf[CONF_USERNAME],
-                                    conf[CONF_PASSWORD], conf[CONF_HOST])
-    hass.data.setdefault(DOMAIN, {}).update({DATA_API: pana_api})
-
-    hass.async_create_task(hass.config_entries.flow.async_init(
-            DOMAIN, context={'source': SOURCE_IMPORT}, data={}
-        ))
-    return True
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Panasonic Smart App from a config entry."""
     conf = entry.data
-    pana_api = hass.data.setdefault(DOMAIN, {}).get(DATA_API)
-    if pana_api is None:
-        _LOGGER.debug("panasonic_smart_app.async_setup_entry()")
-        pana_api = await pana_api_setup(hass, conf[CONF_USERNAME],
-                                        conf[CONF_PASSWORD], conf[CONF_HOST])
-        hass.data[DOMAIN][DATA_API] = pana_api
+    pana_api = panasonic_iot_tw_api()
+    if conf.get(CONF_MODE) == MODE_LOCAL:
+        await pana_api.async_init_local_only()
+        if not pana_api.get_all_appliances():
+            raise ConfigEntryNotReady('no Panasonic module answered on the LAN')
+    else:
+        try:
+            await pana_api.async_login(
+                conf[CONF_USERNAME], conf[CONF_PASSWORD],
+                async_get_clientsession(hass), conf.get(CONF_HOST, 'ems2.panasonic.com.tw'))
+        except AuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
+        except CannotConnect as err:
+            raise ConfigEntryNotReady(str(err)) from err
+        pana_api.set_cloud_control(entry.options.get(CONF_CONTROL) != CONTROL_LAN)
+    pana_api.all_appliances = list(pana_api.get_all_appliances() or [])
+    pana_api.select_appliances(entry.options.get(CONF_DEVICES))
+    hass.data.setdefault(DOMAIN, {})
 
     coordinator = PanasonicDataUpdateCoordinator(hass, pana_api, entry)
     await coordinator.async_setup_local()
@@ -97,21 +88,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     return unload_ok
 
-async def pana_api_setup(hass, username, password, host):
-    """Create a Panasonic Smart App API instance only once."""
-    _LOGGER.debug("panasonic_smart_app.pana_api_setup()")
-
-    pana_api = panasonic_iot_tw_api(True)
-    appliances = await pana_api.init(
-                    username, password,
-                    async_get_clientsession(hass), host)
-
-    if appliances is None:
-        _LOGGER.error('Got nothing from Panasonic Smart App interface.')
-
-    return pana_api
-
-
 class PanasonicDataUpdateCoordinator(DataUpdateCoordinator):
     """Coordinator that centralizes Panasonic cloud status polling."""
 
@@ -138,7 +114,9 @@ class PanasonicDataUpdateCoordinator(DataUpdateCoordinator):
         """Find each appliance's Wi-Fi module on the LAN and use it first."""
         if not self._local_enabled:
             return
-        await self.api.async_setup_local(self._local_hosts, scan=True)
+        await self.api.async_setup_local(
+            self._local_hosts, scan=True,
+            cloud_only=self.entry.options.get(CONF_CLOUD_ONLY) if self.entry else None)
         if self.api.get_local_hosts():
             self.update_interval = self._local_interval
 

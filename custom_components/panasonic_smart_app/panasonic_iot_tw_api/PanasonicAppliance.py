@@ -70,7 +70,8 @@ class PanasonicAppliance:
     def setup_command_list(self, device):
         """Setup appliance parameters according to the command list in device object."""
         for command in device['CommandList']['list']:
-            if command['CommandType'] == '0x01': #supported operation modes
+            ctype = str(command['CommandType']).lower()
+            if ctype == '0x01': #supported operation modes
                 if self.type == 1: #AC
                     self.operation_mode_list.append('off')
                     for mode in command['Parameters']:
@@ -91,7 +92,7 @@ class PanasonicAppliance:
                     _LOGGER.error('Unsupported device type: %d', self.type)
                 if(self.debug):
                     _LOGGER.debug('Supported operation mode list:'+json.dumps(self.operation_mode_list))
-            elif command['CommandType'] == '0x02' and self.type == 1: #AC supported fan modes
+            elif ctype == '0x02' and self.type == 1: #AC supported fan modes
                 for mode in command['Parameters']:
                     if mode[0] == 'Auto':
                         self.fan_mode_list.append('auto')
@@ -104,7 +105,7 @@ class PanasonicAppliance:
                             self.fan_mode_list.append(str(level))
                 if(self.debug):
                     _LOGGER.debug('Supported fan mode list:'+json.dumps(self.fan_mode_list))
-            elif command['CommandType'] == '0x03' and self.type == 1: #AC supported temperature range
+            elif ctype == '0x03' and self.type == 1: #AC supported temperature range
                 for mode in command['Parameters']:
                     if mode[0] == 'Min':
                         self.temp_min = int(mode[1])
@@ -112,7 +113,7 @@ class PanasonicAppliance:
                         self.temp_max = int(mode[1])
                 if(self.debug):
                     _LOGGER.debug('Supported min target temperature ='+ str(self.temp_min) + '; Supported max target temperature=' + str(self.temp_max))
-            elif command['CommandType'] == '0x0f' and self.type == 1: #AC supported swing mode list
+            elif ctype == '0x0f' and self.type == 1: #AC supported swing mode list
                 for mode in command['Parameters']:
                     if mode[0] == 'Auto':
                         self.swing_mode_list.append('auto')
@@ -125,7 +126,7 @@ class PanasonicAppliance:
                             self.swing_mode_list.append(str(level))
                 if(self.debug):
                     _LOGGER.debug('Supported swing mode list:'+json.dumps(self.swing_mode_list))
-            elif command['CommandType'] == '0x0E' and self.type == 4: #Dehumidifer supported fan mode list
+            elif ctype == '0x0e' and self.type == 4: #Dehumidifer supported fan mode list
                 for mode in command['Parameters']:
                     value = int(mode[1])
                     self.fan_mode_by_value[value] = mode[0]
@@ -141,7 +142,7 @@ class PanasonicAppliance:
                     #     self.fan_mode_list.append('quiet')
                 if(self.debug):
                     _LOGGER.debug('Supported fan mode list:'+json.dumps(self.fan_mode_list))
-            elif command['CommandType'] == '0x09' and self.type == 4: #Dehumidifer supported swing mode list
+            elif ctype == '0x09' and self.type == 4: #Dehumidifer supported swing mode list
                 for mode in command['Parameters']:
                     value = int(mode[1])
                     self.swing_mode_by_value[value] = mode[0]
@@ -157,7 +158,7 @@ class PanasonicAppliance:
                     #     self.swing_mode_list.append('all')
                 if(self.debug):
                     _LOGGER.debug('Supported swing mode list:'+json.dumps(self.swing_mode_list))
-            elif command['CommandType'] == '0x04' and self.type == 4: #Dehumidifer supported himidity mode list
+            elif ctype == '0x04' and self.type == 4: #Dehumidifer supported himidity mode list
                 for mode in command['Parameters']:
                     self.humidity_mode_list.append(mode[0])
                 self.humidity_min = int(self.humidity_mode_list[0][0:2])
@@ -297,6 +298,8 @@ class PanasonicAppliance:
         return self.energy.update_counter(states.get(code), now)
 
     async def _async_update_energy_cloud(self, now):
+        if self.device.get('LocalOnly') or not self.area_id:
+            return False
         day_buckets = {}
         for day in self.energy.cloud_days_needed(now):
             response_json = await self.get_power_log('hour', day, 24)

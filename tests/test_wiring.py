@@ -70,6 +70,7 @@ def test_resolve_local(monkeypatch):
     living = PanasonicAppliance({**studio.device, 'GWID': '02a0b0000003', 'NickName': 'DehumiLiving'}, c)
     other = PanasonicAppliance({**studio.device, 'GWID': 'aGVsbG8=', 'NickName': 'Other'}, c)
     coord = object.__new__(PanasonicDataUpdateCoordinator)
+    coord.entry = None
     coord.hass = FakeHass()
     coord.api = FakeApi([studio, living, other], c)
     coord._local_enabled = True
@@ -108,6 +109,7 @@ def test_dehumidifier_update_through_local(monkeypatch):
 
 def _coord(appliances, c, **opts):
     coord = object.__new__(PanasonicDataUpdateCoordinator)
+    coord.entry = None
     coord.hass = FakeHass()
     coord.api = FakeApi(appliances, c)
     coord._local_enabled = opts.get('enabled', True)
@@ -198,7 +200,7 @@ def test_options_flow_schema():
     import inspect
     flow = config_flow.PanaSMARTOptionsFlow()
     assert inspect.iscoroutinefunction(flow.async_step_init)
-    assert config_flow.panaSMARTCongfiFlowHandler.async_get_options_flow(None).__class__ is \
+    assert config_flow.PanaSMARTConfigFlow.async_get_options_flow(None).__class__ is \
         config_flow.PanaSMARTOptionsFlow
 
 

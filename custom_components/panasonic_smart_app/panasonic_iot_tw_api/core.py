@@ -116,6 +116,9 @@ class core:
         self.debug = debug
         self.area_list = []
         self.valid_token = False
+        self.last_login_error = None
+        # False: the cloud lists devices only; status and control stay on the LAN.
+        self.cloud_control = True
         self.login_retries = 0
         self.last_login_failure = None
         self.last_login_success = None
@@ -230,6 +233,12 @@ class core:
             'PW': self.password}
         
         response_json = await self.fetch(method='POST', endpoint=LOGIN_ENDPOINT, headers=headers, data=payload, retries=0)
+        # 'auth' when the server answered without a token (wrong account or
+        # password), 'connect' when it didn't answer usefully, None on success.
+        if isinstance(response_json, dict) and response_json.get('CPToken'):
+            self.last_login_error = None
+        else:
+            self.last_login_error = 'auth' if isinstance(response_json, dict) else 'connect'
         if not isinstance(response_json, dict) or not response_json.get('CPToken'):
             self.login_retries += 1
             self.last_login_failure = datetime.datetime.now()
@@ -393,7 +402,7 @@ class core:
                           device.get('NickName'), err)
             return None
         missing = [c for c in commands if c not in states and c not in LOCAL_OPTIONAL_CODES]
-        if missing:
+        if missing and not self._local_only(device):
             # The appliance code parses every code it asks for, so a reply
             # without one would break it: let the cloud answer instead.
             _LOGGER.debug('%s: module lacks codes %s, using the cloud',
@@ -405,6 +414,10 @@ class core:
             info.append({'CommandType': '{0:#0{1}x}'.format(command, 4),
                          'status': None if value is None else str(value)})
         return info
+
+    def _local_only(self, device):
+        """True when this device must never use the cloud."""
+        return bool(device.get('LocalOnly')) or not self.cloud_control
 
     async def _local_control(self, device, command_type, value):
         """Send a command to the module on the LAN. True when it was accepted."""
@@ -425,6 +438,8 @@ class core:
             info = await self._local_status(device, commands)
             if info is not None:
                 return info
+        if self._local_only(device):
+            return None
         token_valid = await self.check_access_token()
         if not token_valid or commands is None or len(commands) == 0:
             _LOGGER.error('No valid token or empty command list.')
@@ -457,6 +472,8 @@ class core:
         """Send command to control the device."""
         if await self._local_control(device, command_type, value):
             return True
+        if self._local_only(device):
+            return False
         token_valid = await self.check_access_token()
         if not token_valid:
             _LOGGER.error('device_control() No valid token.')

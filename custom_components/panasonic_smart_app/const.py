@@ -30,6 +30,16 @@ STATUS_UPDATE_INTERVAL = timedelta(minutes=5)
 CONF_LOCAL_CONTROL = 'local_control'
 CONF_LOCAL_HOSTS = 'local_hosts'
 CONF_LOCAL_INTERVAL = 'local_interval'
+CONF_CLOUD_ONLY = 'cloud_only'
+CONF_MODE = 'mode'
+MODE_CLOUD = 'cloud'
+MODE_LOCAL = 'local'
+CONF_MANUAL = 'manual'
+CONF_CONTROL = 'control'
+CONTROL_HYBRID = 'hybrid'
+CONTROL_LAN = 'lan'
+CONF_DEVICES = 'devices'
+DEFAULT_HOST = 'ems2.panasonic.com.tw'
 DEFAULT_LOCAL_INTERVAL = 30
 
 ATTR_TARGET_TEMPERATURE = 'attr_target_temperature'

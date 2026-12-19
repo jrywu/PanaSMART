@@ -1,34 +1,82 @@
 {
-    "config": {
-        "title": "Panasonic SMART",
-        "step": {
-            "user": {
-                "title": "Configure Panasonic AC",
-                "description": "Enter username and password regsited in Panasonic SMART app.",
-                "data": {
-                    "username": "Username",
-                    "password": "Passowrd",
-                    "host": "Host"
-                }
-            }
-        },
-        "abort": {
-            "device_timeout": "Timeout connecting to the server.",
-            "device_fail": "Unexpected error creating Appliance.",
-            "already_configured": "Appliance is already configured"
+  "config": {
+    "step": {
+      "user": {
+        "title": "Panasonic Smart App account",
+        "description": "The account is optional. With it, PanaSMART lists your appliances with the names from the Panasonic Smart App. Tick \"Set up on the LAN without an account\" to find the appliances' Wi-Fi modules on your network instead.",
+        "data": {
+          "username": "Account (optional)",
+          "password": "Password (optional)",
+          "manual": "Set up on the LAN without an account"
         }
+      },
+      "local": {
+        "title": "Local control",
+        "description": "Wi-Fi modules found on your network:\n{found}\n\nUnits without a module use the cloud. Add any module the scan missed as \"name or GWID = IP\".",
+        "data": {
+          "local_control": "Use local LAN control",
+          "control": "When a unit can't be reached on the LAN",
+          "local_hosts": "Module IPs (optional)",
+          "cloud_only": "Always use the cloud for"
+        }
+      },
+      "devices": {
+        "title": "Appliances",
+        "description": "Choose the appliances to add.",
+        "data": {
+          "devices": "Appliances"
+        }
+      },
+      "lan": {
+        "title": "Appliances on the LAN",
+        "description": "Modules found:\n{found}\n\nChoose the ones to add. Names come from the model and the end of the MAC; rename them in Home Assistant if you like.",
+        "data": {
+          "devices": "Appliances",
+          "local_hosts": "Extra module IPs (optional)"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "The Panasonic Smart App no longer accepts the password for {username}.",
+        "data": {
+          "password": "Password"
+        }
+      }
     },
-    "options": {
-        "step": {
-            "init": {
-                "title": "Local LAN control",
-                "description": "Talk to each appliance's Wi-Fi module on the LAN (TCP 57223) first, with the cloud as fallback. Modules are found by MAC in Home Assistant's ARP table; add any it misses as \"name or GWID = IP\", separated by commas.",
-                "data": {
-                    "local_control": "Use local LAN control",
-                    "local_hosts": "Module IPs (optional)",
-                    "local_interval": "Local poll interval (seconds)"
-                }
-            }
-        }
+    "error": {
+      "invalid_auth": "Account or password rejected.",
+      "cannot_connect": "Can't reach the Panasonic Smart App server.",
+      "cloud_credentials_incomplete": "Enter both account and password, or tick the LAN option.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This account (or LAN setup) is already configured.",
+      "no_devices_found": "No Panasonic Wi-Fi module answered on the LAN.",
+      "reauth_successful": "Signed in again."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "PanaSMART options",
+        "description": "Modules in use:\n{found}",
+        "data": {
+          "local_control": "Use local LAN control",
+          "control": "When a unit can't be reached on the LAN",
+          "local_hosts": "Module IPs (\"name or GWID = IP\", comma separated)",
+          "cloud_only": "Always use the cloud for",
+          "devices": "Appliances",
+          "local_interval": "Poll interval (seconds)"
+        }
+      }
+    }
+  },
+  "selector": {
+    "control": {
+      "options": {
+        "hybrid": "Fall back to the cloud",
+        "lan": "LAN only (cloud lists devices only)"
+      }
+    }
+  }
 }
