@@ -12,13 +12,13 @@ sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
 from custom_components.panasmart import (  # noqa: E402
     PanasonicDataUpdateCoordinator, parse_local_hosts)
 from custom_components.panasmart import config_flow  # noqa: E402
-from custom_components.panasmart.pypanasmart import PanaSmart  # noqa: E402
-libapi = sys.modules["custom_components.panasmart.pypanasmart"]  # noqa: E402
-from custom_components.panasmart.pypanasmart import local  # noqa: E402
-from custom_components.panasmart.pypanasmart.core import core  # noqa: E402
-from custom_components.panasmart.pypanasmart.PanasonicAppliance import (  # noqa: E402
+from pypanasmart import PanaSmart  # noqa: E402
+libapi = sys.modules["pypanasmart"]  # noqa: E402
+from pypanasmart import local  # noqa: E402
+from pypanasmart.core import core  # noqa: E402
+from pypanasmart.PanasonicAppliance import (  # noqa: E402
     PanasonicAppliance)
-from custom_components.panasmart.pypanasmart.core import (  # noqa: E402
+from pypanasmart.core import (  # noqa: E402
     DEHUMIDIFIER_COMMAND_LIST)
 import custom_components.panasmart as integration  # noqa: E402
 

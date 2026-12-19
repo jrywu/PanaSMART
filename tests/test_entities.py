@@ -9,9 +9,9 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.panasmart.const import DOMAIN
-from custom_components.panasmart.pypanasmart import (
+from pypanasmart import (
     catalog, local, PanaSmart)
-from test_features import LIVING_AC_ALL, WORKBENCH, FakeModule, body, reg
+from fixtures import LIVING_AC_ALL, WORKBENCH, FakeModule, body, reg
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
@@ -23,7 +23,7 @@ def make_api():
                         register)
 
     async def init_local_only(networks=None, names=None):
-        from custom_components.panasmart.pypanasmart.PanasonicAppliance import (
+        from pypanasmart.PanasonicAppliance import (
             PanasonicAppliance)
         dev = catalog.device_from_scan({'host': '192.168.21.193', 'mac': '02a0b0000004',
                                         'register': register}, 'LivingRoom')

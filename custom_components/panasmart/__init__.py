@@ -11,7 +11,7 @@ import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .pypanasmart import AuthError, CannotConnect, PanaSmart
+from pypanasmart import AuthError, CannotConnect, PanaSmart
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 
 from homeassistant.core import HomeAssistant
@@ -22,7 +22,7 @@ from .const import (
     CONF_LOCAL_CONTROL, CONF_LOCAL_HOSTS, CONF_LOCAL_INTERVAL, DATA_API,
     DATA_COORDINATOR, DEFAULT_LOCAL_INTERVAL, DOMAIN,
     STATUS_UPDATE_INTERVAL)
-from .pypanasmart.local import parse_local_hosts  # noqa: F401
+from pypanasmart.local import parse_local_hosts  # noqa: F401
 
 _LOGGER = logging.getLogger(__name__)
 

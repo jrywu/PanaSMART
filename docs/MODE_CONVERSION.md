@@ -55,7 +55,7 @@ else:
 
 If Home Assistant sends the string `"fan_only"` instead of an `HVACMode.FAN_ONLY` enum, the command becomes `"fan_only"`.
 
-In `custom_components/panasmart/pypanasmart/PanasonicAppliance.py`, AC mode control expects:
+In `pypanasmart (library) /PanasonicAppliance.py`, AC mode control expects:
 
 ```python
 self.ac_operation_mode_list = ['cool', 'dry', 'fan', 'auto', 'heat']
@@ -195,7 +195,7 @@ return [
   - Pass Panasonic dehumidifier preset titles directly to/from Home Assistant modes.
 - `custom_components/panasmart/fan.py`
   - Pass dehumidifier fan canonical strings directly to/from Home Assistant preset modes.
-- `custom_components/panasmart/pypanasmart/PanasonicAppliance.py`
+- `pypanasmart (library) /PanasonicAppliance.py`
   - Stop using `DEHUMI_PRESET_MODE_BY_VALUE` as the normal dehumidifier preset canonical path.
   - Build preset maps directly from Panasonic command-list titles.
   - Improve unsupported-mode logs with supported values.
@@ -397,7 +397,7 @@ Do the same for:
 Run static compile checks:
 
 ```bash
-python -m py_compile custom_components/panasmart/climate.py custom_components/panasmart/humidifier.py custom_components/panasmart/fan.py custom_components/panasmart/pypanasmart/PanasonicAppliance.py
+python -m py_compile custom_components/panasmart/climate.py custom_components/panasmart/humidifier.py custom_components/panasmart/fan.py pypanasmart (library) /PanasonicAppliance.py
 ```
 
 Run direct API smoke checks with `my_pypanasonic_ac_saa4.py` only when needed. Do not commit or expose that file.

@@ -28,16 +28,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: pip install pytest-homeassistant-custom-component aiofiles
-      - name: Library and wiring tests
-        run: python -m pytest -q -p no:homeassistant tests --ignore=tests/test_config_flow.py --ignore=tests/test_entities.py
+      - run: pip install pytest-homeassistant-custom-component -r <(python -c "import json;print('\\n'.join(json.load(open('custom_components/panasmart/manifest.json'))['requirements']))")
+      - name: Wiring tests
+        run: python -m pytest -q -p no:homeassistant tests/test_wiring.py
       - name: Tests in Home Assistant's harness
         run: python -m pytest -q -o asyncio_mode=auto tests/test_config_flow.py tests/test_entities.py
 
-  library:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - run: uv build
-      - run: uv venv /tmp/check && uv pip install --python /tmp/check dist/*.whl && cd /tmp && /tmp/check/bin/python -c "import pypanasmart as p; print(p.__version__)"

@@ -15,7 +15,7 @@ from .const import (
     MODE_CLOUD, MODE_LOCAL,
     CONF_CLOUD_ONLY, CONF_DEVICES, CONF_LOCAL_CONTROL, CONF_LOCAL_HOSTS,
     CONF_LOCAL_INTERVAL, DEFAULT_HOST, DEFAULT_LOCAL_INTERVAL, DOMAIN)
-from .pypanasmart import (
+from pypanasmart import (
     AuthError, CannotConnect, PanaSmart)
 
 _LOGGER = logging.getLogger(__name__)

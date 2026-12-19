@@ -1,13 +1,20 @@
 {
   "domain": "panasmart",
   "name": "PanaSMART",
-  "codeowners": ["@jrywu"],
+  "codeowners": [
+    "@jrywu"
+  ],
   "config_flow": true,
   "dependencies": [],
   "documentation": "https://github.com/jrywu/PanaSMART",
   "integration_type": "hub",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/jrywu/PanaSMART/issues",
-  "requirements": [],
-  "version": "2.0.0"
+  "requirements": [
+    "pypanasmart==2.0.0"
+  ],
+  "version": "2.0.0",
+  "loggers": [
+    "pypanasmart"
+  ]
 }
