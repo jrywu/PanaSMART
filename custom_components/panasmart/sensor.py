@@ -81,6 +81,7 @@ class PanasonicClimateSensor(CoordinatorEntity, Entity):
         if name is None:
             name = self._api.get_name()
         self._name = self._sensor[CONF_NAME]
+        self._attr_translation_key = self._sensor['translation_key']
         self._id = "{}.{}".format(api.get_id(), monitored_state)
         self._device_attribute = monitored_state
 
@@ -144,10 +145,6 @@ class PanasonicClimateSensor(CoordinatorEntity, Entity):
         """Icon to use in the frontend, if any."""
         return self._sensor[CONF_ICON]
 
-    @property
-    def name(self):
-        """Return the name of the sensor."""
-        return self._name
 
     @property
     def state(self):
@@ -185,6 +182,7 @@ class PanasonicEnergyMeterSensor(CoordinatorEntity, RestoreSensor):
         super().__init__(coordinator)
         self._appliance_id = api.get_id()
         self._name = "Energy"
+        self._attr_translation_key = "energy"
         self._id = "{}.energy_kwh".format(api.get_id())
 
     @property
@@ -220,10 +218,6 @@ class PanasonicEnergyMeterSensor(CoordinatorEntity, RestoreSensor):
         """Return a unique ID."""
         return self._id
 
-    @property
-    def name(self):
-        """Return the name of the sensor."""
-        return self._name
 
     @property
     def native_value(self):

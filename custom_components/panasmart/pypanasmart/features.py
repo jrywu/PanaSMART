@@ -139,8 +139,10 @@ DEHUMIDIFIER_FEATURES = (
 
 FEATURES = {1: AC_FEATURES, 4: DEHUMIDIFIER_FEATURES}
 
-DISPLAY_LABELS = {0: '亮', 1: '暗', 2: '關', 3: '自動'}
-VANE_LABELS = {0: '自動'}
+# Option keys are language-neutral; Home Assistant translates them
+# (Panasonic app wording: 亮 / 暗 / 關 / 自動).
+DISPLAY_LABELS = {0: 'bright', 1: 'dim', 2: 'off', 3: 'auto'}
+VANE_LABELS = {0: 'auto'}
 
 
 def _cloud_codes(command_list):
@@ -197,7 +199,8 @@ def select_options(feature, service=None, command_list=None):
                 values = [int(p[1]) for p in command.get('Parameters', [])]
     if not values:
         values = sorted(labels) or [0, 1]
-    return [(v, labels.get(v, str(v))) for v in values]
+    default = 'position_{}' if feature.key == 'horizontal_vane' else '{}'
+    return [(v, labels.get(v, default.format(v))) for v in values]
 
 
 def number_range(feature, service=None):

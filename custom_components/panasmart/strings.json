@@ -131,15 +131,32 @@
     },
     "select": {
       "horizontal_vane": {
-        "name": "Horizontal vane"
+        "name": "Horizontal vane",
+        "state": {
+          "auto": "Auto",
+          "position_1": "Position 1",
+          "position_2": "Position 2",
+          "position_3": "Position 3",
+          "position_4": "Position 4",
+          "position_5": "Position 5"
+        }
       },
       "display": {
-        "name": "Display"
+        "name": "Display",
+        "state": {
+          "bright": "Bright",
+          "dim": "Dim",
+          "off": "Off",
+          "auto": "Auto"
+        }
       }
     },
     "binary_sensor": {
       "filter_alert": {
         "name": "Filter needs cleaning"
+      },
+      "tank_full": {
+        "name": "Tank is full"
       }
     },
     "button": {
@@ -168,7 +185,38 @@
       },
       "pm25": {
         "name": "PM2.5"
+      },
+      "inside_temperature": {
+        "name": "Inside temperature"
+      },
+      "outside_temperature": {
+        "name": "Outside temperature"
+      },
+      "target_temperature": {
+        "name": "Target temperature"
+      },
+      "current_humidity": {
+        "name": "Current humidity"
+      },
+      "target_humidity": {
+        "name": "Target humidity"
+      },
+      "energy": {
+        "name": "Energy"
       }
+    },
+    "fan": {
+      "fan": {
+        "name": "Fan"
+      }
+    }
+  },
+  "exceptions": {
+    "write_rejected": {
+      "message": "{device} did not accept the {feature} command."
+    },
+    "invalid_value": {
+      "message": "Can't set {feature}: {error}"
     }
   }
 }

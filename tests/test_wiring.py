@@ -259,7 +259,7 @@ def test_entities_follow_has_entity_name_convention():
                             last_update_success=True,
                             async_add_listener=lambda *a, **k: (lambda: None))
     energy = sensor_mod.PanasonicEnergyMeterSensor(coord, living)
-    assert energy.has_entity_name and energy.name == 'Energy'
+    assert energy.has_entity_name and energy.translation_key == 'energy'
     for cls in (hum_mod.PanasonicDehumidifier, fan_mod.PanasonicDehumidifierFan,
                 sensor_mod.PanasonicClimateSensor, bs_mod.PanasonicBinarySensor):
         assert cls._attr_has_entity_name

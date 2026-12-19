@@ -67,8 +67,15 @@ class PanasonicFeatureEntity(CoordinatorEntity):
         try:
             ok = await self._api.async_set_feature(self._feature, value)
         except ValueError as err:
-            raise HomeAssistantError(str(err)) from err
+            raise HomeAssistantError(
+                str(err), translation_domain=DOMAIN,
+                translation_key="invalid_value",
+                translation_placeholders={"feature": self._feature.key,
+                                          "error": str(err)}) from err
         if not ok:
             raise HomeAssistantError(
-                f"{self._api.get_name()} did not accept {self._feature.key}")
+                f"{self._api.get_name()} did not accept {self._feature.key}",
+                translation_domain=DOMAIN, translation_key="write_rejected",
+                translation_placeholders={"device": self._api.get_name(),
+                                          "feature": self._feature.key})
         self.async_write_ha_state()

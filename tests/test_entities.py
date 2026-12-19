@@ -68,7 +68,14 @@ async def test_feature_entities(hass):
     assert hass.states.get(econavi).state == "off"
     assert hass.states.get(ids[f"{gid}.filter_alert"]).state == "on"
     assert hass.states.get(ids[f"{gid}.beeper"]).state == "off"
-    assert hass.states.get(ids[f"{gid}.display"]).state == "亮"
+    assert hass.states.get(ids[f"{gid}.display"]).state == "bright"
+    assert hass.states.get(ids[f"{gid}.display"]).attributes["options"] == [
+        "bright", "dim", "off", "auto"]
+    energy = ids[f"{gid}.energy_kwh"]
+    assert energy == "sensor.livingroom_energy"
+    assert hass.states.get(energy).attributes["friendly_name"] == "LivingRoom Energy"
+    inside = ids[f"{gid}.attr_inside_temperature"]
+    assert hass.states.get(inside).attributes["friendly_name"] == "LivingRoom Inside temperature"
 
     await hass.services.async_call("switch", "turn_on", {"entity_id": econavi},
                                    blocking=True)
@@ -86,3 +93,25 @@ async def test_feature_entities(hass):
                                    {"entity_id": ids[f"{gid}.off_timer"], "value": 90},
                                    blocking=True)
     assert module.writes[-1] == (1, 0x0C, 90)
+
+
+async def test_traditional_chinese_names(hass):
+    """With HA set to Traditional Chinese, entity names and options are translated."""
+    hass.config.language = "zh-Hant"
+    api, _ = make_api()
+    entry = MockConfigEntry(domain=DOMAIN, data={"mode": "local"},
+                            options={"control": "lan"}, unique_id="local")
+    entry.add_to_hass(hass)
+    with patch("custom_components.panasmart.PanaSmart", return_value=api):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    ids = {e.unique_id: e.entity_id for e in
+           er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)}
+    gid = api.appliances[0].get_id()
+
+    def name(key):
+        return hass.states.get(ids[f"{gid}.{key}"]).attributes["friendly_name"]
+    assert name("energy_kwh") == "LivingRoom 累積用電量"
+    assert name("attr_inside_temperature") == "LivingRoom 室內溫度"
+    assert name("filter_alert") == "LivingRoom 濾網清洗通知"
+    assert name("display") == "LivingRoom 顯示"

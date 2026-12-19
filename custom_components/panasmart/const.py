@@ -92,18 +92,21 @@ BINARY_SENSOR_TANK_FULL = 'tank_full'
 CLIMATE_SENSOR_TYPES = {
     ATTR_INSIDE_TEMPERATURE: {
         CONF_NAME: 'Inside Temperature',
+        'translation_key': 'inside_temperature',
         CONF_ICON: 'mdi:thermometer',
         CONF_TYPE: SENSOR_TYPE_TEMPERATURE,
         CONF_DEVICE_CLASS : SensorDeviceClass.TEMPERATURE,
     },
     ATTR_OUTSIDE_TEMPERATURE: {
         CONF_NAME: 'Outside Temperature',
+        'translation_key': 'outside_temperature',
         CONF_ICON: 'mdi:thermometer',
         CONF_TYPE: SENSOR_TYPE_TEMPERATURE,
         CONF_DEVICE_CLASS : SensorDeviceClass.TEMPERATURE,
     },
     ATTR_TARGET_TEMPERATURE: {
         CONF_NAME: 'Target Temperature',
+        'translation_key': 'target_temperature',
         CONF_ICON: 'mdi:thermometer',
         CONF_TYPE: SENSOR_TYPE_TEMPERATURE,
         CONF_DEVICE_CLASS : SensorDeviceClass.TEMPERATURE,
@@ -113,12 +116,14 @@ CLIMATE_SENSOR_TYPES = {
 DEHUMI_SENSOR_TYPES = {
     ATTR_CURRENT_HUMIDITY: {
         CONF_NAME: 'Current Humidity',
+        'translation_key': 'current_humidity',
         CONF_ICON: 'mdi:water-percent',
         CONF_TYPE: SENSOR_TYPE_HUMIDITY,
         CONF_DEVICE_CLASS : SensorDeviceClass.HUMIDITY,
     },
     ATTR_TARGET_HUMIDITY: {
         CONF_NAME: 'Target Humidity',
+        'translation_key': 'target_humidity',
         CONF_ICON: 'mdi:thermometer',
         CONF_TYPE: SENSOR_TYPE_HUMIDITY,
         CONF_DEVICE_CLASS : SensorDeviceClass.HUMIDITY,
@@ -128,6 +133,7 @@ DEHUMI_SENSOR_TYPES = {
 BINARY_SENSOR_TYPES = {
     ATTR_TANK_FULL: {
         CONF_NAME: 'Tank is Full',
+        'translation_key': 'tank_full',
         CONF_ICON: 'mdi:cup-water',
         CONF_TYPE: BINARY_SENSOR_TANK_FULL,
         CONF_DEVICE_CLASS : BinarySensorDeviceClass.PROBLEM,

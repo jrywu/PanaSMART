@@ -81,10 +81,7 @@ class PanasonicDehumidifierFan(CoordinatorEntity, FanEntity):
         return self._supported_features
 
 
-    @property
-    def name(self):
-        """Shown as '<device> Fan'."""
-        return "Fan"
+    _attr_translation_key = "fan"
 
     @property
     def unique_id(self):

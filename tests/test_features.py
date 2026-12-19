@@ -78,9 +78,9 @@ def test_select_options_and_ranges():
     services = reg(WORKBENCH)['services']
     display = next(f for f in feat.AC_FEATURES if f.key == 'display')
     assert feat.select_options(display, services[0x1F]) == [
-        (0, '亮'), (1, '暗'), (2, '關'), (3, '自動')]
+        (0, 'bright'), (1, 'dim'), (2, 'off'), (3, 'auto')]
     vane = next(f for f in feat.AC_FEATURES if f.key == 'horizontal_vane')
-    assert feat.select_options(vane, services[0x11])[0] == (0, '自動')
+    assert feat.select_options(vane, services[0x11])[0] == (0, 'auto')
     timer = next(f for f in feat.AC_FEATURES if f.key == 'on_timer')
     assert feat.number_range(timer, services[0x0B]) == (0, 1440)
     dehumi_timer = feat.DEHUMIDIFIER_FEATURES[0]

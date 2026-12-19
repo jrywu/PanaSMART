@@ -131,15 +131,32 @@
     },
     "select": {
       "horizontal_vane": {
-        "name": "左右風向設定"
+        "name": "左右風向設定",
+        "state": {
+          "auto": "自動",
+          "position_1": "位置 1",
+          "position_2": "位置 2",
+          "position_3": "位置 3",
+          "position_4": "位置 4",
+          "position_5": "位置 5"
+        }
       },
       "display": {
-        "name": "顯示"
+        "name": "顯示",
+        "state": {
+          "bright": "亮",
+          "dim": "暗",
+          "off": "關",
+          "auto": "自動"
+        }
       }
     },
     "binary_sensor": {
       "filter_alert": {
         "name": "濾網清洗通知"
+      },
+      "tank_full": {
+        "name": "水箱已滿"
       }
     },
     "button": {
@@ -168,7 +185,38 @@
       },
       "pm25": {
         "name": "PM2.5"
+      },
+      "inside_temperature": {
+        "name": "室內溫度"
+      },
+      "outside_temperature": {
+        "name": "室外溫度"
+      },
+      "target_temperature": {
+        "name": "設定溫度"
+      },
+      "current_humidity": {
+        "name": "室內濕度"
+      },
+      "target_humidity": {
+        "name": "設定濕度"
+      },
+      "energy": {
+        "name": "累積用電量"
       }
+    },
+    "fan": {
+      "fan": {
+        "name": "送風"
+      }
+    }
+  },
+  "exceptions": {
+    "write_rejected": {
+      "message": "{device} 沒有接受 {feature} 指令。"
+    },
+    "invalid_value": {
+      "message": "無法設定 {feature}：{error}"
     }
   }
 }

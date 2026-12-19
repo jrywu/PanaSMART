@@ -62,6 +62,7 @@ class PanasonicBinarySensor(CoordinatorEntity, BinarySensorEntity):
         if name is None:
             name = self._api.get_name()
         self._name = self._sensor[CONF_NAME]
+        self._attr_translation_key = self._sensor['translation_key']
         self._id = "{}.{}".format(api.get_id(), sensor_type)
         self._device_attribute = sensor_type
 
@@ -105,10 +106,6 @@ class PanasonicBinarySensor(CoordinatorEntity, BinarySensorEntity):
         """Icon to use in the frontend, if any."""
         return self._sensor[CONF_ICON]
 
-    @property
-    def name(self):
-        """Return the name of the sensor."""
-        return self._name
 
     @property
     def device_info(self):
