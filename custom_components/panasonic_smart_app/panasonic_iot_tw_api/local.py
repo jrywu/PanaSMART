@@ -1,0 +1,292 @@
+"""Local LAN access to Panasonic Taiwan Wi-Fi modules (CZ-T006/T007, built-in PIOT).
+
+The module serves TaiSEIA frames wrapped in a UPnP-style SOAP call on TCP 57223,
+with no authentication:
+
+    POST /SmartHome/Control
+    SOAPACTION: "urn:schemas-upnp-org:service:SwitchPower:1#SetSaanet"
+    <NewSaanetValue>HEX</NewSaanetValue>   ->   <RetSaanetValue>HEX</RetSaanetValue>
+
+A request frame is 6 bytes: length (6), device type, service, value high,
+value low, XOR of the bytes before it. A write sets bit 7 of the service.
+Reading all states is device type 0, service 0x08, value 0xFFFF.
+
+The module's HTTP server ends header lines with a bare LF and serves one
+request at a time, so this file speaks HTTP over a plain asyncio stream
+and spaces requests to one module.
+
+The pure functions (frame building and reply parsing) import nothing from
+Home Assistant or aiohttp, so they can be tested on their own.
+"""
+import asyncio
+import logging
+import re
+import time
+
+_LOGGER = logging.getLogger(__name__)
+
+LOCAL_PORT = 57223
+CONTROL_PATH = '/SmartHome/Control'
+SOAP_ACTION = '"urn:schemas-upnp-org:service:SwitchPower:1#SetSaanet"'
+
+SERVICE_READ_ALL = 0x08
+WRITE_FLAG = 0x80
+UNSUPPORTED_SERVICE = 0x7F
+REFUSED = 'FFFFFFFFFFFF'
+
+CONNECT_TIMEOUT = 2.0
+REPLY_TIMEOUT = 3.0
+# Gap between two requests to one module, and after a write.
+REQUEST_GAP = 0.3
+WRITE_GAP = 0.15
+# A read-all answer is reused for this long, so the several status calls
+# of one appliance update cost one request.
+READ_ALL_CACHE_SECONDS = 2.0
+
+_RET_RE = re.compile(r'<RetSaanetValue>\s*([0-9A-Fa-f]*)\s*</RetSaanetValue>')
+
+
+class LocalError(Exception):
+    """The module could not be reached or gave no usable answer."""
+
+
+class LocalRefused(LocalError):
+    """The module answered but refused or does not support the request."""
+
+
+# ---- pure functions --------------------------------------------------------
+
+def checksum(data: bytes) -> int:
+    """XOR of all bytes."""
+    value = 0
+    for byte in data:
+        value ^= byte
+    return value
+
+
+def make_frame(device_type: int, service: int, value: int, write: bool = False) -> bytes:
+    """Build a 6-byte TaiSEIA request frame."""
+    if write:
+        service |= WRITE_FLAG
+    body = bytes([6, device_type & 0xFF, service & 0xFF, (value >> 8) & 0xFF, value & 0xFF])
+    return body + bytes([checksum(body)])
+
+
+def read_all_frame() -> bytes:
+    """The frame that asks the module for every state: 060008FFFF0E."""
+    return make_frame(0, SERVICE_READ_ALL, 0xFFFF)
+
+
+def soap_body(frame: bytes) -> str:
+    """Wrap a frame in the SetSaanet SOAP envelope."""
+    return ('<?xml version="1.0"?>'
+            '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
+            's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
+            '<s:Body>'
+            '<u:SetSaanet xmlns:u="urn:schemas-upnp-org:service:SwitchPower:1">'
+            f'<NewSaanetValue>{frame.hex().upper()}</NewSaanetValue>'
+            '</u:SetSaanet></s:Body></s:Envelope>')
+
+
+def build_request(host: str, frame: bytes) -> bytes:
+    """Build the whole HTTP request for one frame."""
+    body = soap_body(frame).encode()
+    head = (f'POST {CONTROL_PATH} HTTP/1.1\r\n'
+            f'Host: {host}:{LOCAL_PORT}\r\n'
+            'Content-Type: text/xml; charset="utf-8"\r\n'
+            f'SOAPACTION: {SOAP_ACTION}\r\n'
+            f'Content-Length: {len(body)}\r\n'
+            'Connection: close\r\n\r\n')
+    return head.encode() + body
+
+
+def split_http(raw: bytes):
+    """Split a raw HTTP response into (status, body). Accepts LF or CRLF line ends
+    and chunked bodies. Returns (None, b'') when it isn't HTTP."""
+    for sep in (b'\r\n\r\n', b'\n\n'):
+        idx = raw.find(sep)
+        if idx >= 0:
+            head, body = raw[:idx], raw[idx + len(sep):]
+            break
+    else:
+        return None, b''
+    lines = head.replace(b'\r\n', b'\n').split(b'\n')
+    parts = lines[0].split()
+    if len(parts) < 2 or not parts[0].startswith(b'HTTP/'):
+        return None, b''
+    try:
+        status = int(parts[1])
+    except ValueError:
+        return None, b''
+    headers = {}
+    for line in lines[1:]:
+        if b':' in line:
+            key, val = line.split(b':', 1)
+            headers[key.strip().lower()] = val.strip()
+    if headers.get(b'transfer-encoding', b'').lower() == b'chunked':
+        body = _dechunk(body)
+    elif b'content-length' in headers:
+        try:
+            body = body[:int(headers[b'content-length'])]
+        except ValueError:
+            pass
+    return status, body
+
+
+def _dechunk(data: bytes) -> bytes:
+    out = b''
+    while data:
+        line, _, rest = data.partition(b'\n')
+        try:
+            size = int(line.strip().split(b';')[0], 16)
+        except ValueError:
+            break
+        if size == 0:
+            break
+        out += rest[:size]
+        data = rest[size:].lstrip(b'\r\n')
+    return out
+
+
+def parse_reply(body) -> bytes:
+    """Return the answer frame from a SOAP reply body.
+
+    Raises LocalRefused when the module refused or doesn't support the request,
+    and LocalError when the reply holds no valid frame."""
+    if isinstance(body, bytes):
+        body = body.decode('utf-8', 'replace')
+    match = _RET_RE.search(body)
+    if not match:
+        raise LocalError('reply has no RetSaanetValue')
+    text = match.group(1).upper()
+    if text == REFUSED:
+        raise LocalRefused('module refused the request')
+    if len(text) % 2 or len(text) < 6:
+        raise LocalError(f'bad RetSaanetValue {text!r}')
+    raw = bytes.fromhex(text)
+    if raw[0] != len(raw):
+        raise LocalError(f'length byte {raw[0]} != {len(raw)}')
+    if checksum(raw[:-1]) != raw[-1]:
+        raise LocalError('checksum mismatch')
+    if raw[2] & 0x7F == UNSUPPORTED_SERVICE:
+        raise LocalRefused('service not supported by the module')
+    return raw
+
+
+def parse_all_states(raw: bytes) -> dict:
+    """Turn a read-all answer into {code: value}. Codes with bit 7 set are skipped."""
+    states = {}
+    end = len(raw) - 1  # the checksum
+    i = 3
+    while i + 3 <= end:
+        code = raw[i]
+        if not code & 0x80:
+            states[code] = (raw[i + 1] << 8) | raw[i + 2]
+        i += 3
+    return states
+
+
+def device_type_of(raw: bytes) -> int:
+    """The device type byte of an answer frame."""
+    return raw[1]
+
+
+def mac_from_gwid(gwid) -> str:
+    """Normalise a GWID that is a MAC address to 12 lowercase hex digits, else ''."""
+    if not gwid:
+        return ''
+    text = re.sub(r'[^0-9A-Fa-f]', '', str(gwid))
+    if len(text) == 12 and len(str(gwid)) in (12, 17):
+        return text.lower()
+    return ''
+
+
+def parse_device_xml(text) -> dict:
+    """Pick the useful fields from /device.xml."""
+    if isinstance(text, bytes):
+        text = text.decode('utf-8', 'replace')
+    info = {}
+    for tag in ('deviceType', 'friendlyName', 'manufacturer', 'modelName',
+                'modelNumber', 'modelDescription', 'UDN'):
+        match = re.search(rf'<{tag}>(.*?)</{tag}>', text, re.S)
+        if match:
+            info[tag] = match.group(1).strip()
+    udn = info.get('UDN', '')
+    if '-' in udn:
+        info['mac'] = mac_from_gwid(udn.rsplit('-', 1)[1])
+    return info
+
+
+# ---- async client ----------------------------------------------------------
+
+class LocalModule:
+    """One Wi-Fi module on the LAN. Requests to it run one at a time."""
+
+    def __init__(self, host: str, port: int = LOCAL_PORT):
+        self.host = host
+        self.port = port
+        self._lock = asyncio.Lock()
+        self._next_request = 0.0
+        self._cache = None
+        self._cache_time = 0.0
+
+    async def _exchange(self, request: bytes) -> bytes:
+        reader, writer = await asyncio.wait_for(
+            asyncio.open_connection(self.host, self.port), CONNECT_TIMEOUT)
+        try:
+            writer.write(request)
+            await writer.drain()
+            return await asyncio.wait_for(reader.read(), REPLY_TIMEOUT)
+        finally:
+            writer.close()
+            try:
+                await writer.wait_closed()
+            except Exception:  # pylint: disable=broad-except
+                pass
+
+    async def request(self, frame: bytes, gap: float = REQUEST_GAP) -> bytes:
+        """Send one frame and return the answer frame."""
+        async with self._lock:
+            wait = self._next_request - time.monotonic()
+            if wait > 0:
+                await asyncio.sleep(wait)
+            try:
+                raw = await self._exchange(build_request(self.host, frame))
+            except (OSError, asyncio.TimeoutError) as err:
+                raise LocalError(f'{self.host}:{self.port} {err!r}') from err
+            finally:
+                self._next_request = time.monotonic() + gap
+        status, body = split_http(raw)
+        if status is None:
+            raise LocalError(f'{self.host}: not an HTTP reply')
+        return parse_reply(body)
+
+    async def read_all(self, max_age: float = READ_ALL_CACHE_SECONDS) -> dict:
+        """Every state the module reports, as {code: value}."""
+        now = time.monotonic()
+        if self._cache is not None and now - self._cache_time < max_age:
+            return self._cache
+        raw = await self.request(read_all_frame())
+        states = parse_all_states(raw)
+        self._cache, self._cache_time = states, time.monotonic()
+        return states
+
+    async def write(self, device_type: int, code: int, value: int) -> bool:
+        """Set one code. Returns True when the module accepted it."""
+        await self.request(make_frame(device_type, code, value, write=True), gap=max(WRITE_GAP, REQUEST_GAP))
+        self._cache = None
+        return True
+
+    async def device_xml(self) -> dict:
+        """GET /device.xml and return its fields."""
+        request = (f'GET /device.xml HTTP/1.1\r\nHost: {self.host}:{self.port}\r\n'
+                   'Connection: close\r\n\r\n').encode()
+        async with self._lock:
+            try:
+                raw = await self._exchange(request)
+            except (OSError, asyncio.TimeoutError) as err:
+                raise LocalError(f'{self.host}:{self.port} {err!r}') from err
+        status, body = split_http(raw)
+        if status != 200:
+            raise LocalError(f'{self.host}: device.xml HTTP {status}')
+        return parse_device_xml(body)

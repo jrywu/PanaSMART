@@ -10,6 +10,7 @@ import tempfile
 import time
 import logging
 from .PanasonicAppliance import PanasonicAppliance
+from .local import LocalModule, LocalError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -127,6 +128,9 @@ class core:
         self.appliances = []
         self.lastcall = None
         self.exp = 0
+        # GWID -> LocalModule. Empty unless set_local_host() is called, so the
+        # cloud-only behaviour is unchanged by default.
+        self.local_modules = {}
 
     def _find_command_list(self, model_command_list, dev):
         """Find the best command list for a discovered device."""
@@ -363,9 +367,54 @@ class core:
             return self.appliances
         return None
 
+    def set_local_host(self, gwid, host):
+        """Use the module at host on the LAN for this GWID. host=None turns it off."""
+        if host:
+            self.local_modules[gwid] = LocalModule(host)
+        else:
+            self.local_modules.pop(gwid, None)
+
+    def get_local_module(self, device):
+        """The LocalModule for a device, or None."""
+        return self.local_modules.get(device.get('GWID'))
+
+    async def _local_status(self, device, commands):
+        """Status from the module on the LAN, in the cloud's shape, or None."""
+        module = self.get_local_module(device)
+        if module is None:
+            return None
+        try:
+            states = await module.read_all()
+        except LocalError as err:
+            _LOGGER.debug('%s: local read failed, using the cloud: %s',
+                          device.get('NickName'), err)
+            return None
+        info = []
+        for command in commands:
+            value = states.get(command)
+            info.append({'CommandType': '{0:#0{1}x}'.format(command, 4),
+                         'status': None if value is None else str(value)})
+        return info
+
+    async def _local_control(self, device, command_type, value):
+        """Send a command to the module on the LAN. True when it was accepted."""
+        module = self.get_local_module(device)
+        if module is None:
+            return False
+        try:
+            return await module.write(int(device['DeviceType']), command_type, int(value))
+        except (LocalError, ValueError) as err:
+            _LOGGER.debug('%s: local command failed, using the cloud: %s',
+                          device.get('NickName'), err)
+            return False
+
     async def device_status(self, device, commands, retries=3):
         """Get device status."""
         _LOGGER.debug('device_status()')
+        if commands:
+            info = await self._local_status(device, commands)
+            if info is not None:
+                return info
         token_valid = await self.check_access_token()
         if not token_valid or commands is None or len(commands) == 0:
             _LOGGER.error('No valid token or empty command list.')
@@ -396,6 +445,8 @@ class core:
 
     async def device_control(self, device, command_type, value, retries=3):
         """Send command to control the device."""
+        if await self._local_control(device, command_type, value):
+            return True
         token_valid = await self.check_access_token()
         if not token_valid:
             _LOGGER.error('device_control() No valid token.')

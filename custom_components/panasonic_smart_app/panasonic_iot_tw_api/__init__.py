@@ -20,6 +20,10 @@ class panasonic_iot_tw_api:
         self.appliances = await self.core.init(username, password, session, host)
         return self.appliances
 
+    def set_local_host(self, gwid, host):
+        """Talk to the module with this GWID on the LAN at host (None turns it off)."""
+        self.core.set_local_host(gwid, host)
+
     def get_all_appliances(self):
         """Get all discovered appliances object list."""
         return self.appliances
