@@ -373,6 +373,14 @@ class PanasonicClimate(CoordinatorEntity, ClimateEntity):
         return self._api.get_swing_mode_list()
 
     @property
+    def extra_state_attributes(self):
+        """Whether the appliance is reached on the LAN or through the cloud."""
+        return {
+            "connection": self._api.get_connection(),
+            "local_host": self._api.get_local_host(),
+        }
+
+    @property
     def device_info(self):
         """Return a device description for device registry."""
         return {

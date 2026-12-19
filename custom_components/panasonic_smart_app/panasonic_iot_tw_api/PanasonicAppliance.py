@@ -220,6 +220,18 @@ class PanasonicAppliance:
         """Return the appliance uniques id (GWID + DevID)."""
         return self.id
 
+    def get_connection(self):
+        """'local' when a module on the LAN is set for this appliance, else 'cloud'."""
+        module = self.core.get_local_module(self.device)
+        if module is None:
+            return 'cloud'
+        return 'local' if module.failures == 0 else 'cloud (local failing)'
+
+    def get_local_host(self):
+        """The module's IP on the LAN, or None."""
+        module = self.core.get_local_module(self.device)
+        return module.host if module else None
+
     def get_gwid(self):
         """Return the appliance uniques id (GWID + DevID)."""
         return self.gwid
@@ -437,7 +449,8 @@ class PanasonicAppliance:
         if(self.debug):
             _LOGGER.debug(f"async_update()")
 
-        if not force and self.last_update is not None:
+        local = self.core.get_local_module(self.device) is not None
+        if not force and not local and self.last_update is not None:
             delta = datetime.datetime.now()-self.last_update
             if delta.total_seconds() < ASYNC_UPDATE_INTERVAL:
                 if(self.debug):

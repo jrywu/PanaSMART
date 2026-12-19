@@ -203,6 +203,27 @@ def mac_from_gwid(gwid) -> str:
     return ''
 
 
+def parse_arp_table(text: str) -> dict:
+    """Turn /proc/net/arp into {mac (12 lowercase hex digits): ip}."""
+    table = {}
+    for line in text.splitlines()[1:]:
+        cols = line.split()
+        if len(cols) >= 4 and cols[3] != '00:00:00:00:00:00':
+            mac = mac_from_gwid(cols[3])
+            if mac:
+                table[mac] = cols[0]
+    return table
+
+
+def read_arp_table(path: str = '/proc/net/arp') -> dict:
+    """Read the host's ARP table (blocking; run it in an executor)."""
+    try:
+        with open(path, encoding='ascii', errors='replace') as file:
+            return parse_arp_table(file.read())
+    except OSError:
+        return {}
+
+
 def parse_device_xml(text) -> dict:
     """Pick the useful fields from /device.xml."""
     if isinstance(text, bytes):
@@ -231,6 +252,9 @@ class LocalModule:
         self._next_request = 0.0
         self._cache = None
         self._cache_time = 0.0
+        # Requests that failed in a row; the integration looks the module up
+        # again after a few, in case DHCP moved it.
+        self.failures = 0
 
     async def _exchange(self, request: bytes) -> bytes:
         reader, writer = await asyncio.wait_for(
@@ -255,13 +279,17 @@ class LocalModule:
             try:
                 raw = await self._exchange(build_request(self.host, frame))
             except (OSError, asyncio.TimeoutError) as err:
+                self.failures += 1
                 raise LocalError(f'{self.host}:{self.port} {err!r}') from err
             finally:
                 self._next_request = time.monotonic() + gap
         status, body = split_http(raw)
         if status is None:
+            self.failures += 1
             raise LocalError(f'{self.host}: not an HTTP reply')
-        return parse_reply(body)
+        answer = parse_reply(body)
+        self.failures = 0
+        return answer
 
     async def read_all(self, max_age: float = READ_ALL_CACHE_SECONDS) -> dict:
         """Every state the module reports, as {code: value}."""

@@ -17,5 +17,18 @@
             "device_fail": "Unexpected error creating Appliance.",
             "already_configured": "Appliance is already configured"
         }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "Local LAN control",
+                "description": "Talk to each appliance's Wi-Fi module on the LAN (TCP 57223) first, with the cloud as fallback. Modules are found by MAC in Home Assistant's ARP table; add any it misses as \"name or GWID = IP\", separated by commas.",
+                "data": {
+                    "local_control": "Use local LAN control",
+                    "local_hosts": "Module IPs (optional)",
+                    "local_interval": "Local poll interval (seconds)"
+                }
+            }
+        }
     }
 }

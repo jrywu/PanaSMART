@@ -26,6 +26,14 @@ DOMAIN = 'panasonic_smart_app'
 DATA_API = 'api'
 DATA_COORDINATOR = 'coordinator'
 STATUS_UPDATE_INTERVAL = timedelta(minutes=5)
+# Local LAN control (TaiSEIA over SOAP on TCP 57223).
+CONF_LOCAL_CONTROL = 'local_control'
+CONF_LOCAL_HOSTS = 'local_hosts'
+CONF_LOCAL_INTERVAL = 'local_interval'
+DEFAULT_LOCAL_INTERVAL = 30
+POWER_LOG_INTERVAL = timedelta(minutes=5)
+LOCAL_RESCAN_INTERVAL = timedelta(minutes=10)
+LOCAL_FAILURES_BEFORE_RESCAN = 3
 
 ATTR_TARGET_TEMPERATURE = 'attr_target_temperature'
 ATTR_INSIDE_TEMPERATURE = 'attr_inside_temperature'

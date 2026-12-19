@@ -16,7 +16,13 @@ from .panasonic_iot_tw_api import panasonic_iot_tw_api
 from homeassistant.core import HomeAssistant
 from homeassistant.const import Platform
 
-from .const import DATA_API, DATA_COORDINATOR, DOMAIN, STATUS_UPDATE_INTERVAL
+from .const import (
+    CONF_LOCAL_CONTROL, CONF_LOCAL_HOSTS, CONF_LOCAL_INTERVAL, DATA_API,
+    DATA_COORDINATOR, DEFAULT_LOCAL_INTERVAL, DOMAIN,
+    LOCAL_FAILURES_BEFORE_RESCAN, LOCAL_RESCAN_INTERVAL, POWER_LOG_INTERVAL,
+    STATUS_UPDATE_INTERVAL)
+from .panasonic_iot_tw_api.local import (
+    LocalError, LocalModule, mac_from_gwid, read_arp_table)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -64,7 +70,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                                         conf[CONF_PASSWORD], conf[CONF_HOST])
         hass.data[DOMAIN][DATA_API] = pana_api
 
-    coordinator = PanasonicDataUpdateCoordinator(hass, pana_api)
+    coordinator = PanasonicDataUpdateCoordinator(hass, pana_api, entry)
+    await coordinator.async_setup_local()
     await coordinator.async_config_entry_first_refresh()
     hass.data[DOMAIN][entry.entry_id] = {
         DATA_API: pana_api,
@@ -72,7 +79,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     }
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
+
+
+async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Reload the entry when its options change."""
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+def parse_local_hosts(text):
+    """Parse the local_hosts option: 'name or GWID = IP' entries, split by
+    commas or new lines. Returns {key: ip} with keys as typed."""
+    hosts = {}
+    for item in (text or '').replace('\n', ',').split(','):
+        if '=' in item:
+            key, ip = item.split('=', 1)
+            if key.strip() and ip.strip():
+                hosts[key.strip()] = ip.strip()
+    return hosts
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
@@ -103,9 +128,17 @@ async def pana_api_setup(hass, username, password, host):
 class PanasonicDataUpdateCoordinator(DataUpdateCoordinator):
     """Coordinator that centralizes Panasonic cloud status polling."""
 
-    def __init__(self, hass: HomeAssistant, pana_api: panasonic_iot_tw_api) -> None:
+    def __init__(self, hass: HomeAssistant, pana_api: panasonic_iot_tw_api,
+                 entry: ConfigEntry = None) -> None:
         """Initialize the coordinator."""
         self.api = pana_api
+        self.entry = entry
+        options = entry.options if entry is not None else {}
+        self._local_enabled = options.get(CONF_LOCAL_CONTROL, True)
+        self._local_hosts = parse_local_hosts(options.get(CONF_LOCAL_HOSTS, ''))
+        self._local_interval = timedelta(
+            seconds=options.get(CONF_LOCAL_INTERVAL, DEFAULT_LOCAL_INTERVAL))
+        self._last_local_scan = None
         self._force_next_update = True
         self._last_status_refresh = None
         self._last_power_log_refresh = None
@@ -118,17 +151,74 @@ class PanasonicDataUpdateCoordinator(DataUpdateCoordinator):
             update_interval=STATUS_UPDATE_INTERVAL,
         )
 
+    async def async_setup_local(self) -> None:
+        """Find each appliance's Wi-Fi module on the LAN and use it first."""
+        if not self._local_enabled:
+            return
+        await self._async_resolve_local(initial=True)
+        if any(appliance.get_local_host()
+               for appliance in self.api.get_all_appliances() or []):
+            self.update_interval = self._local_interval
+
+    async def _async_resolve_local(self, initial=False) -> None:
+        """Set a module for appliances that have none, or whose module keeps
+        failing. Manual entries win over the ARP table."""
+        self._last_local_scan = datetime.now()
+        arp = await self.hass.async_add_executor_job(read_arp_table)
+        for appliance in self.api.get_all_appliances() or []:
+            module = self.api.core.get_local_module(appliance.device)
+            if module is not None and module.failures < LOCAL_FAILURES_BEFORE_RESCAN:
+                continue
+            gwid = appliance.get_gwid()
+            mac = mac_from_gwid(gwid)
+            ip = (self._local_hosts.get(gwid) or
+                  self._local_hosts.get(appliance.get_name()) or
+                  arp.get(mac))
+            if not ip:
+                if initial:
+                    _LOGGER.info("%s: no module found on the LAN, using the cloud.",
+                                 appliance.get_name())
+                continue
+            if module is not None and module.host == ip:
+                continue
+            if not await self._async_check_module(ip, mac):
+                _LOGGER.warning("%s: %s is not its module, using the cloud.",
+                                appliance.get_name(), ip)
+                continue
+            self.api.set_local_host(gwid, ip)
+            _LOGGER.info("%s: using its module on the LAN at %s.",
+                         appliance.get_name(), ip)
+
+    async def _async_check_module(self, ip, mac) -> bool:
+        """True when ip answers /device.xml with this MAC (or the MAC is unknown)."""
+        try:
+            info = await LocalModule(ip).device_xml()
+        except LocalError as err:
+            _LOGGER.debug("No module at %s: %s", ip, err)
+            return False
+        return not mac or info.get('mac') == mac
+
     async def _async_update_data(self):
         """Fetch status and power-log data once and share it with entities."""
         force = self._force_next_update
+        if (self._local_enabled and self._last_local_scan is not None and
+                datetime.now() - self._last_local_scan >= LOCAL_RESCAN_INTERVAL):
+            try:
+                await self._async_resolve_local()
+            except Exception:
+                _LOGGER.exception("Looking up Panasonic modules on the LAN failed.")
         try:
             await self._async_update_status(force)
         except Exception as err:
             raise UpdateFailed(f"Panasonic Smart App update failed: {err}") from err
-        try:
-            await self._async_update_power_log()
-        except Exception:
-            _LOGGER.exception("Panasonic Smart App power-log update failed.")
+        # Power logs come only from the cloud: keep them on the cloud's pace
+        # even when local status is polled more often.
+        if (self._last_power_log_refresh is None or
+                datetime.now() - self._last_power_log_refresh >= POWER_LOG_INTERVAL):
+            try:
+                await self._async_update_power_log()
+            except Exception:
+                _LOGGER.exception("Panasonic Smart App power-log update failed.")
         self._force_next_update = False
 
         return {

@@ -10,7 +10,11 @@ from homeassistant.const import CONF_USERNAME, CONF_PASSWORD, CONF_HOST
 import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
 
-from .const import DOMAIN
+from homeassistant.core import callback
+
+from .const import (
+    CONF_LOCAL_CONTROL, CONF_LOCAL_HOSTS, CONF_LOCAL_INTERVAL,
+    DEFAULT_LOCAL_INTERVAL, DOMAIN)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -20,6 +24,12 @@ class panaSMARTCongfiFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        """Options: local LAN control."""
+        return PanaSMARTOptionsFlow()
 
     async def async_step_user(self, user_input=None):
         """User initiated config flow."""
@@ -51,3 +61,24 @@ class panaSMARTCongfiFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_discovery(self, user_input):
         """Initialize step from discovery."""
         pass
+
+
+class PanaSMARTOptionsFlow(config_entries.OptionsFlow):
+    """Local LAN control options."""
+
+    async def async_step_init(self, user_input=None):
+        if user_input is not None:
+            return self.async_create_entry(title='', data=user_input)
+        options = self.config_entry.options
+        return self.async_show_form(
+            step_id='init',
+            data_schema=vol.Schema({
+                vol.Optional(CONF_LOCAL_CONTROL,
+                             default=options.get(CONF_LOCAL_CONTROL, True)): bool,
+                vol.Optional(CONF_LOCAL_HOSTS,
+                             default=options.get(CONF_LOCAL_HOSTS, '')): str,
+                vol.Optional(CONF_LOCAL_INTERVAL,
+                             default=options.get(CONF_LOCAL_INTERVAL, DEFAULT_LOCAL_INTERVAL)):
+                    vol.All(vol.Coerce(int), vol.Range(min=10, max=300)),
+            }),
+        )
