@@ -42,6 +42,8 @@ WRITE_GAP = 0.15
 # A read-all answer is reused for this long, so the several status calls
 # of one appliance update cost one request.
 READ_ALL_CACHE_SECONDS = 2.0
+# Wait before reading a written value back.
+VERIFY_DELAY = 1.5
 
 _RET_RE = re.compile(r'<RetSaanetValue>\s*([0-9A-Fa-f]*)\s*</RetSaanetValue>')
 
@@ -271,11 +273,27 @@ class LocalModule:
         self._cache, self._cache_time = states, time.monotonic()
         return states
 
-    async def write(self, device_type: int, code: int, value: int) -> bool:
-        """Set one code. Returns True when the module accepted it."""
-        await self.request(make_frame(device_type, code, value, write=True), gap=max(WRITE_GAP, REQUEST_GAP))
-        self._cache = None
-        return True
+    async def write(self, device_type: int, code: int, value: int,
+                    verify: bool = True, retries: int = 1) -> bool:
+        """Set one code. Returns True when the unit took the new value.
+
+        A module can accept a frame and still not pass it on (seen on the
+        built-in PIOT-V2), so the value is read back and the frame is sent
+        again up to `retries` times. A code the read-all doesn't report
+        can't be checked and counts as taken once the module accepts it."""
+        frame = make_frame(device_type, code, value, write=True)
+        for attempt in range(retries + 1):
+            await self.request(frame, gap=max(WRITE_GAP, REQUEST_GAP))
+            self._cache = None
+            if not verify:
+                return True
+            await asyncio.sleep(VERIFY_DELAY)
+            states = await self.read_all(max_age=0)
+            if code not in states or states[code] == value:
+                return True
+            _LOGGER.debug('%s: code 0x%02X is %s after writing %s (attempt %d)',
+                          self.host, code, states[code], value, attempt + 1)
+        return False
 
     async def device_xml(self) -> dict:
         """GET /device.xml and return its fields."""

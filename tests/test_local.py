@@ -128,3 +128,39 @@ def test_module_against_fake_server():
         await server.wait_closed()
 
     asyncio.run(run())
+
+
+def test_write_verify_and_retry(monkeypatch):
+    """First write is ignored by the unit, the resend takes."""
+    monkeypatch.setattr(local, 'VERIFY_DELAY', 0)
+    monkeypatch.setattr(local, 'REQUEST_GAP', 0)
+    monkeypatch.setattr(local, 'WRITE_GAP', 0)
+
+    async def run():
+        state = {'power': 1, 'writes': 0}
+
+        async def handle(reader, writer):
+            data = (await reader.read(4096)).decode()
+            if 'NewSaanetValue>060480' in data:
+                state['writes'] += 1
+                if state['writes'] >= 2:      # the first write is dropped
+                    state['power'] = int(data.split('NewSaanetValue>')[1][8:10], 16)
+                ret = data.split('NewSaanetValue>')[1][:12]
+            else:
+                raw = bytes([10, 4, 0x08, 0x00, 0x00, state['power'], 0x07, 0x00, 0x39])
+                ret = (raw + bytes([local.checksum(raw)])).hex()
+            body = f'<RetSaanetValue>{ret}</RetSaanetValue>'.encode()
+            writer.write(b'HTTP/1.1 200 OK\nContent-Length: %d\n\n' % len(body) + body)
+            await writer.drain()
+            writer.close()
+
+        server = await asyncio.start_server(handle, '127.0.0.1', 0)
+        module = local.LocalModule('127.0.0.1', server.sockets[0].getsockname()[1])
+        assert await module.write(4, 0x00, 0) is True
+        assert state['writes'] == 2 and state['power'] == 0
+        state['writes'] = -10                  # now every write is dropped
+        assert await module.write(4, 0x00, 1) is False
+        server.close()
+        await server.wait_closed()
+
+    asyncio.run(run())
