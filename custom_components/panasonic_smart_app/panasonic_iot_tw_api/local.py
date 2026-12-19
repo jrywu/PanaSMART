@@ -30,6 +30,8 @@ CONTROL_PATH = '/SmartHome/Control'
 SOAP_ACTION = '"urn:schemas-upnp-org:service:SwitchPower:1#SetSaanet"'
 
 SERVICE_READ_ALL = 0x08
+SERVICE_REGISTER = 0x00
+SERVICE_LIST = 0x07
 WRITE_FLAG = 0x80
 UNSUPPORTED_SERVICE = 0x7F
 REFUSED = 'FFFFFFFFFFFF'
@@ -214,6 +216,50 @@ def parse_all_states(raw: bytes) -> dict:
     return states
 
 
+def parse_services(data: bytes) -> dict:
+    """Service triples [R/W+code, hi, lo] -> {code: {'writable', 'hi', 'lo',
+    'value'}}. For an enum, value's set bits are the allowed values; for a
+    number, hi and lo are the minimum and maximum."""
+    services = {}
+    for i in range(0, len(data) - 2, 3):
+        code = data[i]
+        hi, lo = data[i + 1], data[i + 2]
+        services[code & 0x7F] = {
+            'writable': bool(code & WRITE_FLAG),
+            'hi': hi, 'lo': lo, 'value': (hi << 8) | lo,
+        }
+    return services
+
+
+def parse_register(raw: bytes) -> dict:
+    """Decode a REGISTER answer (TaiSEIA 101): class, SAAnet version, baud
+    code, device type, brand, model and the supported services."""
+    if len(raw) < 11:
+        raise LocalError('register answer too short')
+    info = {
+        'class_id': raw[2],
+        'saanet_version': f'{raw[3]}.{raw[4]}',
+        'baudrate_code': raw[5],
+        'device_type': (raw[6] << 8) | raw[7],
+    }
+    body = raw[8:-1]
+    texts = []
+    for _ in range(2):
+        end = body.find(b'\x00')
+        if end < 0:
+            raise LocalError('register answer has no brand/model terminator')
+        texts.append(body[:end].decode('ascii', 'replace'))
+        body = body[end + 1:]
+    info['brand'], info['model'] = texts
+    info['services'] = parse_services(body)
+    return info
+
+
+def enum_values(service: dict) -> list:
+    """Allowed values of an enum service, from its bit mask."""
+    return [bit for bit in range(16) if service['value'] >> bit & 1]
+
+
 def device_type_of(raw: bytes) -> int:
     """The device type byte of an answer frame."""
     return raw[1]
@@ -368,6 +414,11 @@ class LocalModule:
             _LOGGER.debug('%s: code 0x%02X is %s after writing %s (attempt %d)',
                           self.host, code, states[code], value, attempt + 1)
         return False
+
+    async def register(self) -> dict:
+        """Ask the module what it is and which services it supports."""
+        raw = await self.request(make_frame(0, SERVICE_REGISTER, 0xFFFF))
+        return parse_register(raw)
 
     async def device_xml(self) -> dict:
         """GET /device.xml and return its fields."""
