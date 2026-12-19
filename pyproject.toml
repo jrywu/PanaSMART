@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "pypanasmart"
 dynamic = ["version"]
-description = "Control Taiwan Panasonic Smart App appliances on the LAN (TaiSEIA 101) and through the Smart App cloud"
+description = "Unofficial library for Taiwan Panasonic Smart App (IoT TW) appliances: local LAN control (TaiSEIA 101) and the Smart App cloud"
 readme = "docs/LIBRARY.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]

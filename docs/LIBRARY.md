@@ -71,3 +71,7 @@ read-only.
 ## License
 
 Apache-2.0. See LICENSE and NOTICE for the projects this work learned from.
+
+## Disclaimer
+
+Unofficial community library, not affiliated with or endorsed by Panasonic. Panasonic is a trademark of Panasonic Holdings Corporation and is named only to describe compatible appliances.
