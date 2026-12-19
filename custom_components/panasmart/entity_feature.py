@@ -1,7 +1,7 @@
 """Entities for the library's extra features (sleep, ECONAVI, filter, ...).
 
 The library says which features an appliance has and how to read and write
-them (panasonic_iot_tw_api.features); these classes only show them.
+them (pypanasmart.features); these classes only show them.
 """
 import logging
 

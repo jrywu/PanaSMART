@@ -13,7 +13,7 @@ from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 
 from custom_components.panasmart.const import DOMAIN
-from custom_components.panasmart.panasonic_iot_tw_api import AuthError, CannotConnect
+from custom_components.panasmart.pypanasmart import AuthError, CannotConnect
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
@@ -71,7 +71,7 @@ async def test_incomplete_credentials(hass):
 async def test_lan_only_flow(hass):
     api = Api([App("02A0B0000003", "FYTW 21B4", "192.168.21.194")])
     r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
-    with patch(f"{FLOW}.panasonic_iot_tw_api", return_value=api):
+    with patch(f"{FLOW}.PanaSmart", return_value=api):
         r = await hass.config_entries.flow.async_configure(r["flow_id"], {"manual": True})
         assert r["step_id"] == "lan"
         with patch("custom_components.panasmart.async_setup_entry", return_value=True):
@@ -82,7 +82,7 @@ async def test_lan_only_flow(hass):
 
 async def test_lan_only_nothing_found(hass):
     r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
-    with patch(f"{FLOW}.panasonic_iot_tw_api", return_value=Api([])):
+    with patch(f"{FLOW}.PanaSmart", return_value=Api([])):
         r = await hass.config_entries.flow.async_configure(r["flow_id"], {"manual": True})
     assert r["type"] is FlowResultType.ABORT and r["reason"] == "no_devices_found"
 

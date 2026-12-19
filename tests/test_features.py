@@ -5,11 +5,11 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
 
-from custom_components.panasmart.panasonic_iot_tw_api import (  # noqa: E402
-    catalog, features as feat, local, panasonic_iot_tw_api)
-from custom_components.panasmart.panasonic_iot_tw_api.core import (  # noqa: E402
+from custom_components.panasmart.pypanasmart import (  # noqa: E402
+    catalog, features as feat, local, PanaSmart)
+from custom_components.panasmart.pypanasmart.core import (  # noqa: E402
     UJ_COMMAND_LIST, core)
-from custom_components.panasmart.panasonic_iot_tw_api.PanasonicAppliance import (  # noqa: E402
+from custom_components.panasmart.pypanasmart.PanasonicAppliance import (  # noqa: E402
     PanasonicAppliance)
 from test_register import LIVING_DEHUMI, STUDIO_DEHUMI, WORKBENCH, body  # noqa: E402
 
@@ -161,7 +161,7 @@ def test_read_only_feature_cannot_be_written():
 def test_unlisted_cloud_device_gets_list_from_register(monkeypatch):
     """A cloud device with no command list (new model) is added once its
     module answers REGISTER."""
-    api = panasonic_iot_tw_api()
+    api = PanaSmart()
     api.appliances = api.core.appliances
     register = reg(LIVING_DEHUMI)
     dev = {'DeviceID': 1, 'DeviceType': 4, 'NickName': 'NewDehumi', 'AreaID': 7,
@@ -188,7 +188,7 @@ def test_unlisted_cloud_device_gets_list_from_register(monkeypatch):
 
 
 def test_unlisted_device_skipped_without_module():
-    api = panasonic_iot_tw_api()
+    api = PanaSmart()
     dev = {'DeviceID': 1, 'DeviceType': 4, 'NickName': 'Far', 'GWID': 'AABBCCDDEEFF',
            'CommandList': None}
     api.core.unlisted_devices.append(dev)

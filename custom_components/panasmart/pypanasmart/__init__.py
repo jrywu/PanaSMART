@@ -30,7 +30,7 @@ class CannotConnect(PanasonicError):
     """The Smart App server could not be reached or gave no usable answer."""
 
 
-class panasonic_iot_tw_api:
+class PanaSmart:
     """Panasonic SMART appliances control interface with SAAnet 4 protocol."""
 
     def __init__(self, debug=False, token_path=None):

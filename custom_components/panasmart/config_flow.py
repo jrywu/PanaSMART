@@ -15,8 +15,8 @@ from .const import (
     MODE_CLOUD, MODE_LOCAL,
     CONF_CLOUD_ONLY, CONF_DEVICES, CONF_LOCAL_CONTROL, CONF_LOCAL_HOSTS,
     CONF_LOCAL_INTERVAL, DEFAULT_HOST, DEFAULT_LOCAL_INTERVAL, DOMAIN)
-from .panasonic_iot_tw_api import (
-    AuthError, CannotConnect, panasonic_iot_tw_api)
+from .pypanasmart import (
+    AuthError, CannotConnect, PanaSmart)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -26,7 +26,7 @@ INTERVAL = vol.All(vol.Coerce(int), vol.Range(min=10, max=300))
 async def async_sign_in(hass, username, password, host=DEFAULT_HOST):
     """Sign in and return the API with its appliances. Raises AuthError or
     CannotConnect."""
-    api = panasonic_iot_tw_api()
+    api = PanaSmart()
     await api.async_login(username, password,
                           async_get_clientsession(hass), host)
     return api
@@ -108,7 +108,7 @@ class PanaSMARTConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if self._api is None:
             await self.async_set_unique_id(MODE_LOCAL)
             self._abort_if_unique_id_configured()
-            self._api = panasonic_iot_tw_api()
+            self._api = PanaSmart()
             try:
                 await self._api.async_init_local_only()
             except Exception:  # noqa: BLE001

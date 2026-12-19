@@ -9,21 +9,21 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.panasmart.const import DOMAIN
-from custom_components.panasmart.panasonic_iot_tw_api import (
-    catalog, local, panasonic_iot_tw_api)
+from custom_components.panasmart.pypanasmart import (
+    catalog, local, PanaSmart)
 from test_features import LIVING_AC_ALL, WORKBENCH, FakeModule, body, reg
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
 
 def make_api():
-    api = panasonic_iot_tw_api()
+    api = PanaSmart()
     register = reg(WORKBENCH)
     module = FakeModule(local.parse_all_states(local.parse_reply(body(LIVING_AC_ALL))),
                         register)
 
     async def init_local_only(networks=None, names=None):
-        from custom_components.panasmart.panasonic_iot_tw_api.PanasonicAppliance import (
+        from custom_components.panasmart.pypanasmart.PanasonicAppliance import (
             PanasonicAppliance)
         dev = catalog.device_from_scan({'host': '192.168.21.193', 'mac': '02a0b0000004',
                                         'register': register}, 'LivingRoom')
@@ -50,7 +50,7 @@ async def test_feature_entities(hass):
     entry = MockConfigEntry(domain=DOMAIN, data={"mode": "local"},
                             options={"control": "lan"}, unique_id="local")
     entry.add_to_hass(hass)
-    with patch("custom_components.panasmart.panasonic_iot_tw_api",
+    with patch("custom_components.panasmart.PanaSmart",
                return_value=api):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()

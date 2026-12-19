@@ -1,7 +1,7 @@
 
 .DS_Store
 __pycache__/
-/custom_components/panasmart/panasonic_iot_tw_api/__pycache__
+/custom_components/panasmart/pypanasmart/__pycache__
 scripts/my_*.py
 /.Codex
 .pytest_cache/

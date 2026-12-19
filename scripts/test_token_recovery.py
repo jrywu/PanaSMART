@@ -1,4 +1,4 @@
-"""Regression test for Panasonic CPToken recovery in panasonic_iot_tw_api.core.
+"""Regression test for Panasonic CPToken recovery in pypanasmart.core.
 
 Purpose:
     Check that the API client recovers when the Panasonic server rejects the
@@ -71,7 +71,7 @@ install_stubs()
 import importlib  # noqa: E402
 
 # The package __init__ exports a class named core, so load the module itself.
-core_module = importlib.import_module('panasonic_iot_tw_api.core')
+core_module = importlib.import_module('pypanasmart.core')
 
 TOKEN_EXPIRED_MSG = core_module.TOKEN_REJECTED_MESSAGES[0]
 FAR_FUTURE = '20991231235959'

@@ -3,7 +3,7 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "panasonic-iot-tw-api"
+name = "pypanasmart"
 dynamic = ["version"]
 description = "Control Taiwan Panasonic Smart App appliances on the LAN (TaiSEIA 101) and through the Smart App cloud"
 readme = "docs/LIBRARY.md"
@@ -26,11 +26,11 @@ Issues = "https://github.com/jrywu/PanaSMART/issues"
 # The library lives inside the Home Assistant integration so HACS can ship
 # it as one folder; this maps it to a top-level package for PyPI.
 [tool.setuptools]
-package-dir = { "panasonic_iot_tw_api" = "custom_components/panasmart/panasonic_iot_tw_api" }
-packages = ["panasonic_iot_tw_api"]
+package-dir = { "pypanasmart" = "custom_components/panasmart/pypanasmart" }
+packages = ["pypanasmart"]
 
 [tool.setuptools.dynamic]
-version = { attr = "panasonic_iot_tw_api.__version__" }
+version = { attr = "pypanasmart.__version__" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

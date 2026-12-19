@@ -4,7 +4,7 @@
 
 Sometimes the integration stops responding. Entities show old values, and commands have no effect. A restart of Home Assistant (HA) fixes the problem for some time.
 
-The cause is in the CPToken handling in `panasonic_iot_tw_api/core.py`. Two defects can stop all API calls:
+The cause is in the CPToken handling in `pypanasmart/core.py`. Two defects can stop all API calls:
 
 - After 4 failed logins, the client never tries to log in again.
 - When the server rejects the CPToken with a JSON reply, the client does not detect the rejection. It continues to send the dead token.
@@ -118,7 +118,7 @@ The osk2 design keeps no token state between polls. Thus, each poll can recover.
 
 The fix uses the osk2 recovery method. It keeps the existing filter for command errors.
 
-Changes in [core.py](../custom_components/panasmart/panasonic_iot_tw_api/core.py):
+Changes in [core.py](../custom_components/panasmart/pypanasmart/core.py):
 
 - **Remove the lockout.** After a failed login, `_login_with_backoff()` skips new login attempts for `LOGIN_RETRY_BACKOFF` (60 seconds). Each 5-minute poll can try to log in again. During an outage, each poll makes one login attempt.
 - **Detect a rejected token.** `fetch()` treats a 417 reply as a token rejection in these conditions:
@@ -140,7 +140,7 @@ Changes in [core.py](../custom_components/panasmart/panasonic_iot_tw_api/core.py
 Changes in the appliance and the coordinator:
 
 - `PanasonicAppliance.async_update()` returns `True` on success and `False` on failure.
-- `panasonic_iot_tw_api.async_update()` returns one result for each appliance.
+- `PanaSmart.async_update()` returns one result for each appliance.
 - The coordinator calls `_raise_if_all_failed()` in [\_\_init\_\_.py](../custom_components/panasmart/__init__.py). When all appliances fail, it raises `UpdateFailed`, and entities show "unavailable". When only some appliances fail, the coordinator reports success.
 
 Behavior change: when all appliances fail, the energy sensors also show "unavailable" for that poll. The coordinator skips the power-log update in that case.

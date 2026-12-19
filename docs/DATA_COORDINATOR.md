@@ -84,7 +84,7 @@ Keep both, with the coordinator as the normal path. The only design caveat is co
   - `DataUpdateCoordinator`
   - `UpdateFailed`
 - Replace setup flow with:
-  - create `panasonic_iot_tw_api`.
+  - create `PanaSmart`.
   - call `await pana_api.init(...)` once for login and discovery.
   - create coordinator with `update_method=async_update_data`.
   - call `await coordinator.async_config_entry_first_refresh()`.

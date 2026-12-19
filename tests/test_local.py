@@ -1,4 +1,4 @@
-"""Tests for panasonic_iot_tw_api.local, run with: python3 -m pytest tests (no HA needed)."""
+"""Tests for pypanasmart.local, run with: python3 -m pytest tests (no HA needed)."""
 import asyncio
 import importlib.util
 import pathlib
@@ -7,7 +7,7 @@ import pytest
 
 _SPEC = importlib.util.spec_from_file_location(
     'local', pathlib.Path(__file__).parents[1] /
-    'custom_components/panasmart/panasonic_iot_tw_api/local.py')
+    'custom_components/panasmart/pypanasmart/local.py')
 local = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(local)
 

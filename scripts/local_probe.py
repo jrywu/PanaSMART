@@ -1,4 +1,4 @@
-"""Try the LAN path of panasonic_iot_tw_api on its own, without Home Assistant.
+"""Try the LAN path of pypanasmart on its own, without Home Assistant.
 
 Read-only by default: /device.xml and the read-all frame only.
 
@@ -13,7 +13,7 @@ import importlib.util
 import pathlib
 import sys
 
-PKG = pathlib.Path(__file__).resolve().parents[1] / 'custom_components/panasmart/panasonic_iot_tw_api'
+PKG = pathlib.Path(__file__).resolve().parents[1] / 'custom_components/panasmart/pypanasmart'
 
 _spec = importlib.util.spec_from_file_location('pn_local', PKG / 'local.py')
 local = importlib.util.module_from_spec(_spec)
@@ -52,7 +52,7 @@ async def probe(host, use_core):
 async def via_core(host, device_type):
     """Run core.device_status() with only the local path (no cloud login)."""
     sys.path.insert(0, str(PKG.parent))
-    from panasonic_iot_tw_api.core import core  # needs aiohttp and aiofiles
+    from pypanasmart.core import core  # needs aiohttp and aiofiles
     c = core(debug=True)
     device = {'GWID': 'probe', 'NickName': host, 'DeviceType': device_type, 'DeviceID': 1}
     c.set_local_host('probe', host)

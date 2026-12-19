@@ -1,4 +1,4 @@
-# panasonic-iot-tw-api
+# pypanasmart
 
 Control Taiwan Panasonic Smart App appliances (air conditioners and
 dehumidifiers, with more device types through their TaiSEIA services):
@@ -22,17 +22,17 @@ Home Assistant integration and has no Home Assistant dependency.
 ## Install
 
 ```
-pip install panasonic-iot-tw-api
+pip install pypanasmart
 ```
 
 ## LAN only, no account
 
 ```python
 import asyncio
-from panasonic_iot_tw_api import panasonic_iot_tw_api
+from pypanasmart import PanaSmart
 
 async def main():
-    api = panasonic_iot_tw_api()
+    api = PanaSmart()
     appliances = await api.async_init_local_only(["192.168.21.0/24"])
     for a in appliances:
         await a.async_update()
@@ -47,10 +47,10 @@ asyncio.run(main())
 
 ```python
 import aiohttp
-from panasonic_iot_tw_api import panasonic_iot_tw_api, AuthError
+from pypanasmart import PanaSmart, AuthError
 
 async with aiohttp.ClientSession() as session:
-    api = panasonic_iot_tw_api(token_path="/path/to/token.json")
+    api = PanaSmart(token_path="/path/to/token.json")
     await api.async_login("user", "password", session)
     await api.async_setup_local(scan=True)      # use modules on the LAN first
     ac = api.get_appliance_by_name("LivingRoom")

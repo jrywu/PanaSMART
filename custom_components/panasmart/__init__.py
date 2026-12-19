@@ -11,7 +11,7 @@ import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .panasonic_iot_tw_api import AuthError, CannotConnect, panasonic_iot_tw_api
+from .pypanasmart import AuthError, CannotConnect, PanaSmart
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 
 from homeassistant.core import HomeAssistant
@@ -22,7 +22,7 @@ from .const import (
     CONF_LOCAL_CONTROL, CONF_LOCAL_HOSTS, CONF_LOCAL_INTERVAL, DATA_API,
     DATA_COORDINATOR, DEFAULT_LOCAL_INTERVAL, DOMAIN,
     STATUS_UPDATE_INTERVAL)
-from .panasonic_iot_tw_api.local import parse_local_hosts  # noqa: F401
+from .pypanasmart.local import parse_local_hosts  # noqa: F401
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,7 +41,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up PanaSMART from a config entry."""
     conf = entry.data
-    pana_api = panasonic_iot_tw_api(
+    pana_api = PanaSmart(
         token_path=hass.config.path('.storage', f'{DOMAIN}.{entry.entry_id}.token'))
     if conf.get(CONF_MODE) == MODE_LOCAL:
         await pana_api.async_init_local_only()
@@ -95,7 +95,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 class PanasonicDataUpdateCoordinator(DataUpdateCoordinator):
     """Coordinator that centralizes Panasonic cloud status polling."""
 
-    def __init__(self, hass: HomeAssistant, pana_api: panasonic_iot_tw_api,
+    def __init__(self, hass: HomeAssistant, pana_api: PanaSmart,
                  entry: ConfigEntry = None) -> None:
         """Initialize the coordinator."""
         self.api = pana_api
@@ -176,7 +176,7 @@ class PanasonicDataUpdateCoordinator(DataUpdateCoordinator):
 
             _LOGGER.warning(
                 "Panasonic appliance API does not support forced refresh yet; "
-                "falling back to guarded refresh. Update panasonic_iot_tw_api "
+                "falling back to guarded refresh. Update pypanasmart "
                 "to bypass the 5-minute lock after commands."
             )
 

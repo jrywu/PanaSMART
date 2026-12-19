@@ -1,4 +1,4 @@
-"""Edge cases of the LAN path in panasonic_iot_tw_api (no Home Assistant needed).
+"""Edge cases of the LAN path in pypanasmart (no Home Assistant needed).
 
 The fake module below speaks the same HTTP as the real one (bare LF headers)
 and can be told to drop writes, stall, keep the connection open, and so on.
@@ -12,10 +12,10 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / 'custom_components/panasmart'))
 
-from panasonic_iot_tw_api import local  # noqa: E402
-from panasonic_iot_tw_api import core as core_mod  # noqa: E402
-from panasonic_iot_tw_api.core import core, DEHUMIDIFIER_COMMAND_LIST, UJ_COMMAND_LIST  # noqa: E402
-from panasonic_iot_tw_api.PanasonicAppliance import PanasonicAppliance  # noqa: E402
+from pypanasmart import local  # noqa: E402
+from pypanasmart import core as core_mod  # noqa: E402
+from pypanasmart.core import core, DEHUMIDIFIER_COMMAND_LIST, UJ_COMMAND_LIST  # noqa: E402
+from pypanasmart.PanasonicAppliance import PanasonicAppliance  # noqa: E402
 
 AC_STATES = {0x00: 0, 0x01: 3, 0x02: 0, 0x03: 25, 0x04: 23, 0x0F: 0, 0x21: 21, 0x28: 601}
 DEHUMI_STATES = {0x00: 1, 0x01: 0, 0x04: 3, 0x07: 59, 0x09: 0, 0x0A: 0, 0x0E: 0, 0x18: 1}

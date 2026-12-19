@@ -5,8 +5,8 @@ import asyncio
 import datetime
 from aiohttp import ClientSession
 
-from panasonic_iot_tw_api import panasonic_iot_tw_api
-from panasonic_iot_tw_api import Appliance
+from pypanasmart import PanaSmart
+from pypanasmart import Appliance
 import logging
 
 # Configure logging
@@ -20,7 +20,7 @@ _LOGGER = logging.getLogger(__name__)
 
 async def my_async_function():
     # Your async code here
-    pana_api = panasonic_iot_tw_api(True)
+    pana_api = PanaSmart(True)
     session = ClientSession()
     appliances = await pana_api.init('xxx', 'xxxxx',session)
     await pana_api.async_update()
