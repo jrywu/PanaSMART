@@ -102,17 +102,17 @@ class PanasonicClimate(CoordinatorEntity, ClimateEntity):
         )
 
     @property
-    def temperature_unit(self):
+    def native_temperature_unit(self):
         """Return the unit of measurement which this thermostat uses."""
         return UnitOfTemperature.CELSIUS
 
     @property
-    def current_temperature(self):
+    def native_current_temperature(self):
         """Return the current temperature."""
         return self._api.get_inside_temperature()
 
     @property
-    def target_temperature(self):
+    def native_target_temperature(self):
         """Return the temperature we try to reach."""
         if self.device_type == 1:#AC
             return self._api.get_target_temperature()
