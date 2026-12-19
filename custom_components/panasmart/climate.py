@@ -67,7 +67,6 @@ class PanasonicClimate(CoordinatorEntity, ClimateEntity):
         self._supported_features = ClimateEntityFeature.FAN_MODE \
             | ClimateEntityFeature.SWING_MODE | ClimateEntityFeature.TARGET_TEMPERATURE \
             | ClimateEntityFeature.TURN_ON | ClimateEntityFeature.TURN_OFF
-        self._enable_turn_on_off_backwards_compatibility = False
 
     @property
     def _api(self):

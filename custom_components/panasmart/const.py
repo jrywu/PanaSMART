@@ -1,4 +1,4 @@
-﻿"""Constants for Panasonic."""
+"""Constants for Panasonic."""
 from datetime import timedelta
 
 from homeassistant.const import (
