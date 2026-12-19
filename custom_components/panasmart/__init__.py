@@ -3,7 +3,6 @@ import inspect
 import logging
 from datetime import datetime, timedelta
 
-import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_USERNAME, CONF_PASSWORD, CONF_HOST
@@ -110,6 +109,7 @@ class PanasonicDataUpdateCoordinator(DataUpdateCoordinator):
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=entry,
             name=DOMAIN,
             update_interval=STATUS_UPDATE_INTERVAL,
         )

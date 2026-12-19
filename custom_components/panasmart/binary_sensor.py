@@ -2,7 +2,7 @@
 import logging
 
 from homeassistant.const import (
-    CONF_ICON, CONF_NAME, CONF_TYPE, CONF_DEVICE_CLASS)
+    CONF_ICON, CONF_NAME, CONF_DEVICE_CLASS)
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
@@ -13,18 +13,10 @@ from .const import (
     DATA_COORDINATOR,
     DOMAIN,
     ATTR_TANK_FULL,
-    BINARY_SENSOR_TANK_FULL,
     BINARY_SENSOR_TYPES)
 
 _LOGGER = logging.getLogger(__name__)
 
-async def async_setup_platform(
-        hass, config, async_add_entities, discovery_info=None):
-    """Old way of setting up the Panasonic climate temperature sensors.
-    Can only be called when a user accidentally mentions the platform in their
-    config. But even in that case it would have been ignored.
-    """
-    pass
 
 
 async def async_setup_entry(hass, entry, async_add_entities):

@@ -2,19 +2,19 @@
 import logging
 
 from homeassistant.const import (
-    CONF_ICON, CONF_NAME, CONF_TYPE, CONF_DEVICE_CLASS, UnitOfEnergy)
+    CONF_ICON, CONF_NAME, CONF_TYPE, CONF_DEVICE_CLASS, UnitOfEnergy,
+    UnitOfTemperature)
 from homeassistant.components.sensor import (
     RestoreSensor,
     SensorEntity,
     SensorStateClass)
 from homeassistant.components.sensor.const import SensorDeviceClass
-from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.restore_state import RestoredExtraData
 from homeassistant.util.unit_system import UnitSystem
 from homeassistant.components.climate.const import (
      ATTR_CURRENT_HUMIDITY)
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
-from homeassistant.components.sensor import SensorEntity, SensorStateClass as _StateClass
+from homeassistant.components.sensor import SensorStateClass as _StateClass
 
 from .entity_feature import PanasonicFeatureEntity, feature_entities
 
@@ -36,13 +36,6 @@ METER_STATE_KEY = "panasonic_meter"
 
 AVERAGE_TIMES = 10 # running average times for temperature radings
 
-async def async_setup_platform(
-        hass, config, async_add_entities, discovery_info=None):
-    """Old way of setting up the Panasonic climate temperature sensors.
-    Can only be called when a user accidentally mentions the platform in their
-    config. But even in that case it would have been ignored.
-    """
-    pass
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -65,7 +58,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities(entities)
 
 
-class PanasonicClimateSensor(CoordinatorEntity, Entity):
+class PanasonicClimateSensor(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
     """Representation of a Sensor."""
 
@@ -88,8 +81,10 @@ class PanasonicClimateSensor(CoordinatorEntity, Entity):
         self.buffer_inside_temp = []
         self.buffer_outside_temp = []
 
+        self._attr_state_class = SensorStateClass.MEASUREMENT
         if self._sensor[CONF_TYPE] == SENSOR_TYPE_TEMPERATURE:
-            self._unit_of_measurement = units.temperature_unit
+            # The appliance reports Celsius; HA converts for display.
+            self._unit_of_measurement = UnitOfTemperature.CELSIUS
         elif self._sensor[CONF_TYPE] == SENSOR_TYPE_HUMIDITY:
             self._unit_of_measurement = '%'
         _LOGGER.debug("panasonic_saa4.PanasonicClimateSensor._name=%s."
@@ -151,7 +146,7 @@ class PanasonicClimateSensor(CoordinatorEntity, Entity):
 
 
     @property
-    def state(self):
+    def native_value(self):
         """Return the state of the sensor."""
         return self.get(self._device_attribute)
 
@@ -161,7 +156,7 @@ class PanasonicClimateSensor(CoordinatorEntity, Entity):
         return self._sensor[CONF_DEVICE_CLASS]
 
     @property
-    def unit_of_measurement(self):
+    def native_unit_of_measurement(self):
         """Return the unit of measurement."""
         return self._unit_of_measurement
 

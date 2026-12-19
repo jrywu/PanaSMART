@@ -194,3 +194,24 @@ async def test_new_device_types_from_catalog(hass):
     # No write entities for a washer.
     assert not any(e.startswith(("switch.", "select.", "number.", "button."))
                    for u, e in ids.items() if u.startswith(washer))
+
+
+async def test_climate_uses_home_assistant_attributes(hass):
+    """PanaSMART must not override the climate attribute dicts: HA adds keys
+    there that others rely on (Google Assistant reads temperature_unit)."""
+    from homeassistant.components.climate import ClimateEntity
+    from custom_components.panasmart.climate import PanasonicClimate
+    assert PanasonicClimate.capability_attributes is ClimateEntity.capability_attributes
+    assert PanasonicClimate.state_attributes is ClimateEntity.state_attributes
+
+    api, module = make_api()
+    entry = MockConfigEntry(domain=DOMAIN, data={"mode": "local"},
+                            options={"control": "lan"}, unique_id="local")
+    entry.add_to_hass(hass)
+    with patch("custom_components.panasmart.PanaSmart", return_value=api):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    climate = hass.states.get("climate.livingroom")
+    for key in ("hvac_modes", "min_temp", "max_temp", "current_temperature",
+                "temperature", "fan_modes", "swing_modes"):
+        assert key in climate.attributes, key

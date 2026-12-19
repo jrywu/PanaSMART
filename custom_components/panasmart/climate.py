@@ -1,27 +1,12 @@
 """Support for the Pansonic HVAC with SAA4 gateway."""
 import logging
 
-from homeassistant.components.climate import PLATFORM_SCHEMA, ClimateEntity
+from homeassistant.components.climate import ClimateEntity
 from homeassistant.components.climate.const import (
     ClimateEntityFeature,
-    ATTR_CURRENT_TEMPERATURE,
-    ATTR_FAN_MODES,
-    ATTR_FAN_MODE,
-    ATTR_PRESET_MODES,
-    ATTR_PRESET_MODE,
-    ATTR_MAX_TEMP,
-    ATTR_MIN_TEMP,
-    ATTR_HVAC_MODES,
-    ATTR_HVAC_MODE,
-    ATTR_SWING_MODES,
-    ATTR_SWING_MODE,
-    ATTR_TARGET_TEMP_HIGH,
-    ATTR_TARGET_TEMP_LOW,
-    ATTR_TARGET_TEMP_STEP,
     )
 from homeassistant.const import (
     ATTR_TEMPERATURE, UnitOfTemperature, PRECISION_WHOLE)
-from homeassistant.helpers.temperature import display_temp as show_temp
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import (
     DATA_COORDINATOR,
@@ -57,14 +42,6 @@ def _resolve_supported_mode(value, supported_modes):
     return None
 
 
-async def async_setup_platform(
-        hass, config, async_add_entities, discovery_info=None):
-    """Old way of setting up the platform.
-
-    Can only be called when a user accidentally mentions the platform in their
-    config. But even in that case it would have been ignored.
-    """
-    pass
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -103,55 +80,6 @@ class PanasonicClimate(CoordinatorEntity, ClimateEntity):
         return self._supported_features
 
     @property
-    def state_attributes(self):
-        """Return the optional state attributes."""
-        data = {
-            ATTR_FAN_MODE: self.fan_mode,
-            ATTR_SWING_MODE: self.swing_mode,
-            }
-
-        data[ATTR_CURRENT_TEMPERATURE] = show_temp(
-                self.hass,
-                self.native_current_temperature,
-                self.native_temperature_unit,
-                self.precision,
-                )
-        data[ATTR_TEMPERATURE] = show_temp(
-                self.hass,
-                self.native_target_temperature,
-                self.native_temperature_unit,
-                self.precision,
-                )
-
-        return data
-
-    @property
-    def capability_attributes(self):
-        """Return the capability attributes."""
-
-        data = {
-                ATTR_HVAC_MODES: self.hvac_modes,
-                ATTR_FAN_MODES: self.fan_modes,
-                ATTR_SWING_MODES: self.swing_modes,
-                }
-
-        data[ATTR_MAX_TEMP] = show_temp(
-                self.hass,
-                self.max_temp,
-                self.native_temperature_unit,
-                self.precision,
-                )
-        data[ATTR_MIN_TEMP] = show_temp(
-                self.hass,
-                self.min_temp,
-                self.native_temperature_unit,
-                self.precision,
-                )
-        data[ATTR_TARGET_TEMP_STEP] = self.target_temperature_step
-
-        return data
-
-    @property
     def precision(self):
         """Return the precision of the system."""
         return PRECISION_WHOLE
@@ -175,17 +103,17 @@ class PanasonicClimate(CoordinatorEntity, ClimateEntity):
         )
 
     @property
-    def native_temperature_unit(self):
+    def temperature_unit(self):
         """Return the unit of measurement which this thermostat uses."""
         return UnitOfTemperature.CELSIUS
 
     @property
-    def native_current_temperature(self):
+    def current_temperature(self):
         """Return the current temperature."""
         return self._api.get_inside_temperature()
 
     @property
-    def native_target_temperature(self):
+    def target_temperature(self):
         """Return the temperature we try to reach."""
         if self.device_type == 1:#AC
             return self._api.get_target_temperature()

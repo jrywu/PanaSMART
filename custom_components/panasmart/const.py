@@ -8,7 +8,7 @@ from homeassistant.const import (
     CONF_DEVICE_CLASS,
 )
 from homeassistant.components.climate.const import (
-    ATTR_CURRENT_TEMPERATURE, ATTR_CURRENT_HUMIDITY,
+    ATTR_CURRENT_HUMIDITY,
     ATTR_FAN_MODE, ATTR_PRESET_MODE ,  ATTR_SWING_MODE,
     HVACMode)
 
@@ -18,9 +18,6 @@ from homeassistant.components.sensor.const import (
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass)
 
-from homeassistant.const import (
-    ATTR_TEMPERATURE,  STATE_OFF)
-import logging
 
 DOMAIN = 'panasmart'
 DATA_API = 'api'

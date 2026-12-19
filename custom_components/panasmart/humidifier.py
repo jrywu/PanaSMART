@@ -1,11 +1,10 @@
 """Support for the Pansonic dehumidifier with SAA4 gateway."""
 import logging
 
-from homeassistant.components.humidifier import PLATFORM_SCHEMA, HumidifierEntity
+from homeassistant.components.humidifier import HumidifierEntity
 from homeassistant.components.humidifier.const import (
     HumidifierEntityFeature,
     )
-import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import (
     DATA_COORDINATOR,
@@ -39,14 +38,6 @@ def _resolve_supported_mode(value, supported_modes):
     return None
 
 
-async def async_setup_platform(
-        hass, config, async_add_entities, discovery_info=None):
-    """Old way of setting up the platform.
-
-    Can only be called when a user accidentally mentions the platform in their
-    config. But even in that case it would have been ignored.
-    """
-    pass
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
