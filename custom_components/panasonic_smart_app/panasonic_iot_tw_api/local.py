@@ -382,3 +382,15 @@ class LocalModule:
         if status != 200:
             raise LocalError(f'{self.host}: device.xml HTTP {status}')
         return parse_device_xml(body)
+
+
+def parse_local_hosts(text) -> dict:
+    """Parse 'name or GWID = IP' entries split by commas or new lines.
+    Returns {key: ip} with keys as typed."""
+    hosts = {}
+    for item in (text or '').replace('\n', ',').split(','):
+        if '=' in item:
+            key, ip = item.split('=', 1)
+            if key.strip() and ip.strip():
+                hosts[key.strip()] = ip.strip()
+    return hosts

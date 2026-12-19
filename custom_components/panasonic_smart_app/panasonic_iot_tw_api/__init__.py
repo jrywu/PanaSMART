@@ -1,11 +1,17 @@
 """Python module to control Panasonic SMART appliances supporting SAAnet 4 protocol."""
+import asyncio
 import logging
+import time
 from .core import core
+from .local import (
+    LocalError, LocalModule, mac_from_gwid, parse_local_hosts, read_arp_table)
 from .PanasonicAppliance import PanasonicAppliance as Appliance
 
 _LOGGER = logging.getLogger(__name__)
 
 PANASMARTHOST = 'ems2.panasonic.com.tw'
+LOCAL_RESCAN_SECONDS = 600
+LOCAL_FAILURES_BEFORE_RESCAN = 3
 
 class panasonic_iot_tw_api:
     """Panasonic SMART appliances control interface with SAAnet 4 protocol."""
@@ -14,6 +20,9 @@ class panasonic_iot_tw_api:
         """Initialize the interface."""
         self.appliances = None
         self.core=core(debug)
+        self.local_hosts = {}
+        self.local_enabled = False
+        self._last_local_scan = None
         
         
     async def init(self, username, password, session=None, host=PANASMARTHOST):
@@ -23,6 +32,80 @@ class panasonic_iot_tw_api:
     def set_local_host(self, gwid, host):
         """Talk to the module with this GWID on the LAN at host (None turns it off)."""
         self.core.set_local_host(gwid, host)
+
+    async def async_setup_local(self, hosts=None, arp=None):
+        """Turn on local control: find each appliance's Wi-Fi module on the
+        LAN and use it first, with the cloud as fallback.
+
+        hosts: {name or GWID: ip} or the same as 'key = ip, ...' text; these
+        win over the ARP table. arp: {mac: ip} to use instead of reading
+        /proc/net/arp. Returns {appliance name: ip} for the modules in use.
+        """
+        if isinstance(hosts, str):
+            hosts = parse_local_hosts(hosts)
+        self.local_hosts = dict(hosts or {})
+        self.local_enabled = True
+        await self.async_resolve_local(arp=arp, initial=True)
+        return self.get_local_hosts()
+
+    async def async_maintain_local(self, arp=None):
+        """Call often. Every LOCAL_RESCAN_SECONDS, looks up again any
+        appliance with no module, or whose module keeps failing."""
+        if not self.local_enabled:
+            return False
+        if (self._last_local_scan is not None and
+                time.monotonic() - self._last_local_scan < LOCAL_RESCAN_SECONDS):
+            return False
+        await self.async_resolve_local(arp=arp)
+        return True
+
+    async def async_resolve_local(self, arp=None, initial=False):
+        """Set a module for appliances that have none, or whose module keeps
+        failing. Manual entries win over the ARP table. A module is used only
+        if its /device.xml reports the appliance's MAC (or the MAC can't be
+        known from the GWID)."""
+        self._last_local_scan = time.monotonic()
+        if arp is None:
+            loop = asyncio.get_running_loop()
+            arp = await loop.run_in_executor(None, read_arp_table)
+        for appliance in self.appliances or []:
+            module = self.core.get_local_module(appliance.device)
+            if module is not None and module.failures < LOCAL_FAILURES_BEFORE_RESCAN:
+                continue
+            gwid = appliance.get_gwid()
+            mac = mac_from_gwid(gwid)
+            ip = (self.local_hosts.get(gwid) or
+                  self.local_hosts.get(appliance.get_name()) or
+                  arp.get(mac))
+            if not ip:
+                if initial:
+                    _LOGGER.info("%s: no module found on the LAN, using the cloud.",
+                                 appliance.get_name())
+                continue
+            if module is not None and module.host == ip:
+                continue
+            if not await self.async_check_module(ip, mac):
+                _LOGGER.warning("%s: %s is not its module, using the cloud.",
+                                appliance.get_name(), ip)
+                continue
+            self.set_local_host(gwid, ip)
+            _LOGGER.info("%s: using its module on the LAN at %s.",
+                         appliance.get_name(), ip)
+
+    @staticmethod
+    async def async_check_module(ip, mac):
+        """True when ip answers /device.xml with this MAC (or mac is None)."""
+        try:
+            info = await LocalModule(ip).device_xml()
+        except LocalError as err:
+            _LOGGER.debug("No module at %s: %s", ip, err)
+            return False
+        return not mac or info.get('mac') == mac
+
+    def get_local_hosts(self):
+        """{appliance name: ip} for appliances using a LAN module."""
+        return {a.get_name(): a.get_local_host()
+                for a in self.appliances or [] if a.get_local_host()}
 
     def get_all_appliances(self):
         """Get all discovered appliances object list."""

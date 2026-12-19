@@ -31,8 +31,6 @@ CONF_LOCAL_CONTROL = 'local_control'
 CONF_LOCAL_HOSTS = 'local_hosts'
 CONF_LOCAL_INTERVAL = 'local_interval'
 DEFAULT_LOCAL_INTERVAL = 30
-LOCAL_RESCAN_INTERVAL = timedelta(minutes=10)
-LOCAL_FAILURES_BEFORE_RESCAN = 3
 
 ATTR_TARGET_TEMPERATURE = 'attr_target_temperature'
 ATTR_INSIDE_TEMPERATURE = 'attr_inside_temperature'

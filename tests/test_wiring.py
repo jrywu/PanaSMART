@@ -12,6 +12,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
 from custom_components.panasonic_smart_app import (  # noqa: E402
     PanasonicDataUpdateCoordinator, parse_local_hosts)
 from custom_components.panasonic_smart_app import config_flow  # noqa: E402
+from custom_components.panasonic_smart_app.panasonic_iot_tw_api import panasonic_iot_tw_api  # noqa: E402
+libapi = sys.modules["custom_components.panasonic_smart_app.panasonic_iot_tw_api"]  # noqa: E402
 from custom_components.panasonic_smart_app.panasonic_iot_tw_api import local  # noqa: E402
 from custom_components.panasonic_smart_app.panasonic_iot_tw_api.core import core  # noqa: E402
 from custom_components.panasonic_smart_app.panasonic_iot_tw_api.PanasonicAppliance import (  # noqa: E402
@@ -38,16 +40,11 @@ def test_parse_arp():
                                           '02a0b0000003': '192.168.21.194'}
 
 
-class FakeApi:
-    def __init__(self, appliances, c):
-        self.core = c
-        self._appliances = appliances
-
-    def get_all_appliances(self):
-        return self._appliances
-
-    def set_local_host(self, gwid, host):
-        self.core.set_local_host(gwid, host)
+def FakeApi(appliances, c):
+    api = panasonic_iot_tw_api()
+    api.core = c
+    api.appliances = appliances
+    return api
 
 
 class FakeHass:
@@ -70,10 +67,10 @@ def test_resolve_local(monkeypatch):
     coord.hass = FakeHass()
     coord.api = FakeApi([studio, living, other], c)
     coord._local_enabled = True
-    coord._local_hosts = {'Other': '192.168.21.200'}
+    coord._local_hosts = 'Other = 192.168.21.200'
     coord._local_interval = timedelta(seconds=30)
     coord.update_interval = timedelta(minutes=5)
-    monkeypatch.setattr(integration, 'read_arp_table', lambda: local.parse_arp_table(ARP))
+    monkeypatch.setattr(libapi, 'read_arp_table', lambda: local.parse_arp_table(ARP))
 
     async def fake_xml(self):
         return {'192.168.21.189': {'mac': '02a0b0000001'},
@@ -108,16 +105,15 @@ def _coord(appliances, c, **opts):
     coord.hass = FakeHass()
     coord.api = FakeApi(appliances, c)
     coord._local_enabled = opts.get('enabled', True)
-    coord._local_hosts = opts.get('hosts', {})
+    coord._local_hosts = opts.get('hosts', '')
     coord._local_interval = timedelta(seconds=30)
     coord.update_interval = timedelta(minutes=5)
-    coord._last_local_scan = None
     return coord
 
 
 def test_local_disabled_keeps_cloud_interval(monkeypatch):
     c, studio = make('02a0b0000001', 'DehumiStudio')
-    monkeypatch.setattr(integration, 'read_arp_table', lambda: local.parse_arp_table(ARP))
+    monkeypatch.setattr(libapi, 'read_arp_table', lambda: local.parse_arp_table(ARP))
     coord = _coord([studio], c, enabled=False)
     asyncio.run(coord.async_setup_local())
     assert studio.get_local_host() is None and coord.update_interval == timedelta(minutes=5)
@@ -125,7 +121,7 @@ def test_local_disabled_keeps_cloud_interval(monkeypatch):
 
 def test_no_module_found_keeps_cloud_interval(monkeypatch):
     c, studio = make('02a0b0000001', 'DehumiStudio')
-    monkeypatch.setattr(integration, 'read_arp_table', lambda: {})
+    monkeypatch.setattr(libapi, 'read_arp_table', lambda: {})
     coord = _coord([studio], c)
     asyncio.run(coord.async_setup_local())
     assert studio.get_connection() == 'cloud' and coord.update_interval == timedelta(minutes=5)
@@ -133,12 +129,12 @@ def test_no_module_found_keeps_cloud_interval(monkeypatch):
 
 def test_wrong_mac_at_ip_is_not_used(monkeypatch):
     c, studio = make('02a0b0000001', 'DehumiStudio')
-    monkeypatch.setattr(integration, 'read_arp_table', lambda: {})
+    monkeypatch.setattr(libapi, 'read_arp_table', lambda: {})
 
     async def other_device(self):
         return {'mac': '02a0b0000002'}
     monkeypatch.setattr(local.LocalModule, 'device_xml', other_device)
-    coord = _coord([studio], c, hosts={'DehumiStudio': '192.168.21.190'})
+    coord = _coord([studio], c, hosts='DehumiStudio=192.168.21.190')
     asyncio.run(coord.async_setup_local())
     assert studio.get_local_host() is None
 
@@ -147,13 +143,13 @@ def test_failing_module_is_looked_up_again(monkeypatch):
     c, studio = make('02a0b0000001', 'DehumiStudio')
     c.set_local_host('02a0b0000001', '192.168.21.189')
     c.get_local_module(studio.device).failures = 3
-    monkeypatch.setattr(integration, 'read_arp_table', lambda: {'02a0b0000001': '192.168.21.201'})
+    monkeypatch.setattr(libapi, 'read_arp_table', lambda: {'02a0b0000001': '192.168.21.201'})
 
     async def xml(self):
         return {'mac': '02a0b0000001'}
     monkeypatch.setattr(local.LocalModule, 'device_xml', xml)
     coord = _coord([studio], c)
-    asyncio.run(coord._async_resolve_local())
+    asyncio.run(coord.api.async_resolve_local())
     assert studio.get_local_host() == '192.168.21.201' and studio.get_connection() == 'local'
 
 
@@ -223,3 +219,20 @@ def test_energy_sensor_reads_library_and_stores_meter_state():
     assert again.restore_energy(stored['native_value'], state)
     again.energy.update_counter(7480, t + timedelta(hours=2))
     assert again.get_energy_kwh() == round(living.get_energy_kwh() + 0.8, 3)
+
+
+def test_maintain_local_rescans_only_every_ten_minutes(monkeypatch):
+    c, studio = make('02a0b0000001', 'DehumiStudio')
+    api = FakeApi([studio], c)
+    calls = []
+
+    async def resolve(arp=None, initial=False):
+        calls.append(initial)
+    monkeypatch.setattr(api, 'async_resolve_local', resolve)
+    assert not asyncio.run(api.async_maintain_local())   # local not set up
+    asyncio.run(api.async_setup_local('', arp={}))
+    api._last_local_scan = __import__('time').monotonic()
+    assert not asyncio.run(api.async_maintain_local())
+    api._last_local_scan -= libapi.LOCAL_RESCAN_SECONDS + 1
+    assert asyncio.run(api.async_maintain_local())
+    assert calls == [True, False]
