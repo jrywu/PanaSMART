@@ -2,9 +2,9 @@
 import pathlib
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
+sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / 'custom_components/panasmart'))
 
-from custom_components.panasmart.pypanasmart import local  # noqa: E402
+from pypanasmart import local  # noqa: E402
 
 WORKBENCH = ('6A0000040003000150616E61736F6E696300554A2D32343436304131300080000381001F82003F'
              '83101E04F73C8500038800038B05A08C05A08F003F9100FF9200031500FF9700039A00039B0003'
@@ -87,9 +87,9 @@ def test_scan_finds_modules(monkeypatch):
 
 
 def test_command_list_from_uj_register_matches_hardcoded_essentials():
-    from custom_components.panasmart.pypanasmart import catalog
-    from custom_components.panasmart.pypanasmart.core import core
-    from custom_components.panasmart.pypanasmart.PanasonicAppliance import (
+    from pypanasmart import catalog
+    from pypanasmart.core import core
+    from pypanasmart.PanasonicAppliance import (
         PanasonicAppliance)
     reg = local.parse_register(local.parse_reply(body(WORKBENCH)))
     found = {'host': '192.168.21.190', 'mac': '02a0b0000002', 'register': reg}
@@ -108,9 +108,9 @@ def test_command_list_from_uj_register_matches_hardcoded_essentials():
 
 
 def test_command_list_from_dehumidifier_register():
-    from custom_components.panasmart.pypanasmart import catalog
-    from custom_components.panasmart.pypanasmart.core import core
-    from custom_components.panasmart.pypanasmart.PanasonicAppliance import (
+    from pypanasmart import catalog
+    from pypanasmart.core import core
+    from pypanasmart.PanasonicAppliance import (
         PanasonicAppliance)
     reg = local.parse_register(local.parse_reply(body(LIVING_DEHUMI)))
     dev = catalog.device_from_scan({'host': 'x', 'mac': '02a0b0000003', 'register': reg})
@@ -122,12 +122,12 @@ def test_command_list_from_dehumidifier_register():
 
 def test_local_only_never_uses_cloud(monkeypatch):
     import asyncio
-    from custom_components.panasmart.pypanasmart import PanaSmart
+    from pypanasmart import PanaSmart
     reg = local.parse_register(local.parse_reply(body(LIVING_DEHUMI)))
 
     async def scan(networks, **kw):
         return [{'host': '192.168.21.194', 'mac': '02a0b0000003', 'xml': {}, 'register': reg}]
-    lib = sys.modules['custom_components.panasmart.pypanasmart']
+    lib = sys.modules['pypanasmart']
     monkeypatch.setattr(lib, 'scan_networks', scan)
     api = PanaSmart()
     apps = asyncio.run(api.async_init_local_only(networks=['192.168.21.0/24'],

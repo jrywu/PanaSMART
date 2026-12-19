@@ -5,15 +5,15 @@ import json
 import pathlib
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
+sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / 'custom_components/panasmart'))
 
-from custom_components.panasmart.pypanasmart import energy  # noqa: E402
-from custom_components.panasmart.pypanasmart.energy import (  # noqa: E402
+from pypanasmart import energy  # noqa: E402
+from pypanasmart.energy import (  # noqa: E402
     EnergyMeter, SOURCE_CLOUD, SOURCE_LOCAL)
-from custom_components.panasmart.pypanasmart.local import LocalError  # noqa: E402
-from custom_components.panasmart.pypanasmart.core import (  # noqa: E402
+from pypanasmart.local import LocalError  # noqa: E402
+from pypanasmart.core import (  # noqa: E402
     core, DEHUMIDIFIER_COMMAND_LIST)
-from custom_components.panasmart.pypanasmart.PanasonicAppliance import (  # noqa: E402
+from pypanasmart.PanasonicAppliance import (  # noqa: E402
     PanasonicAppliance)
 
 T = dt.datetime(2026, 12, 19, 10, 20)

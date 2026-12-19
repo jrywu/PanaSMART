@@ -3,13 +3,13 @@ import asyncio
 import pathlib
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
+sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / 'custom_components/panasmart'))
 
-from custom_components.panasmart.pypanasmart import (  # noqa: E402
+from pypanasmart import (  # noqa: E402
     catalog, features as feat, local, PanaSmart)
-from custom_components.panasmart.pypanasmart.core import (  # noqa: E402
+from pypanasmart.core import (  # noqa: E402
     UJ_COMMAND_LIST, core)
-from custom_components.panasmart.pypanasmart.PanasonicAppliance import (  # noqa: E402
+from pypanasmart.PanasonicAppliance import (  # noqa: E402
     PanasonicAppliance)
 from test_register import LIVING_DEHUMI, STUDIO_DEHUMI, WORKBENCH, body  # noqa: E402
 
