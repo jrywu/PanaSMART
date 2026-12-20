@@ -7,6 +7,8 @@
 
 [繁體中文](../README.md) | English
 
+<img src="https://raw.githubusercontent.com/jrywu/PanaSMART/master/custom_components/panasmart/brand/icon@2x.png" alt="PanaSMART" width="96">
+
 # PanaSMART
 
 Home Assistant integration for the Panasonic Smart App (IoT TW). It controls appliances locally and falls back to the cloud only when the local connection fails.

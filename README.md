@@ -7,6 +7,8 @@
 
 [English](docs/README.en.md) | 繁體中文
 
+<img src="https://raw.githubusercontent.com/jrywu/PanaSMART/master/custom_components/panasmart/brand/icon@2x.png" alt="PanaSMART" width="96">
+
 # PanaSMART
 
 Home Assistant 的 Panasonic Smart App（IoT TW）整合套件，本地控制家電，本地連結失敗時才改走雲端。
