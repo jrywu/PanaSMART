@@ -132,9 +132,11 @@ async def test_temperature_is_rounded(hass):
     ent = next(e for e in hass.data["entity_components"]["sensor"].entities
                if e.entity_id == ids[f"{gid}.attr_inside_temperature"])
     assert isinstance(ent, PanasonicClimateSensor)
-    ent.buffer_inside_temp[:] = [20.0, 21.0]
+    appliance = api.appliances[0]
+    appliance.samples['inside_temperature'].extend([20, 21, 21])
     value = ent.get("attr_inside_temperature")
     assert value == round(value, 1)
+    assert value == appliance.get_inside_temperature_average()
 
 
 async def test_new_device_types_from_catalog(hass):

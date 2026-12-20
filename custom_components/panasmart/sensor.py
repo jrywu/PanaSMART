@@ -34,7 +34,6 @@ _LOGGER = logging.getLogger(__name__)
 
 METER_STATE_KEY = "panasonic_meter"
 
-AVERAGE_TIMES = 10 # running average times for temperature radings
 
 
 
@@ -78,9 +77,6 @@ class PanasonicClimateSensor(CoordinatorEntity, SensorEntity):
         self._id = "{}.{}".format(api.get_id(), monitored_state)
         self._device_attribute = monitored_state
 
-        self.buffer_inside_temp = []
-        self.buffer_outside_temp = []
-
         self._attr_state_class = SensorStateClass.MEASUREMENT
         if self._sensor[CONF_TYPE] == SENSOR_TYPE_TEMPERATURE:
             # The appliance reports Celsius; HA converts for display.
@@ -108,27 +104,13 @@ class PanasonicClimateSensor(CoordinatorEntity, SensorEntity):
         value = None
 
         if key == ATTR_INSIDE_TEMPERATURE:
-            value = self._api.get_inside_temperature()
-            if value is None:
-                return None
-            self.buffer_inside_temp.append(value)
-            if AVERAGE_TIMES > 0:
-                if len(self.buffer_inside_temp) > AVERAGE_TIMES:
-                    del self.buffer_inside_temp[0]
-                value = round(sum(self.buffer_inside_temp) / len(self.buffer_inside_temp), 1)
+            value = self._api.get_inside_temperature_average()
         elif key == ATTR_OUTSIDE_TEMPERATURE:
-            value = self._api.get_outside_temperature()
-            if value is None:
-                return None
-            self.buffer_outside_temp.append(value)
-            if AVERAGE_TIMES > 0:
-                if len(self.buffer_outside_temp) > AVERAGE_TIMES:
-                    del self.buffer_outside_temp[0]
-                value = round(sum(self.buffer_outside_temp) / len(self.buffer_outside_temp), 1)
+            value = self._api.get_outside_temperature_average()
         elif key == ATTR_TARGET_TEMPERATURE:
             value = self._api.get_target_temperature()
         elif key == ATTR_CURRENT_HUMIDITY:
-            value = self._api.get_current_humidity()
+            value = self._api.get_current_humidity_average()
         elif key == ATTR_TARGET_HUMIDITY:
             value = self._api.get_target_humidity()
         else:
