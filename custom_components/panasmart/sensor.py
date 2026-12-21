@@ -9,7 +9,7 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass)
 from homeassistant.components.sensor.const import SensorDeviceClass
-from homeassistant.helpers.restore_state import RestoredExtraData
+from homeassistant.helpers.restore_state import RestoreEntity, RestoredExtraData
 from homeassistant.util.unit_system import UnitSystem
 from homeassistant.components.climate.const import (
      ATTR_CURRENT_HUMIDITY)
@@ -57,7 +57,14 @@ async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities(entities)
 
 
-class PanasonicClimateSensor(CoordinatorEntity, SensorEntity):
+SAMPLES_STATE_KEY = "samples_state"
+SAMPLE_NAMES = {
+    ATTR_INSIDE_TEMPERATURE: 'inside_temperature',
+    ATTR_OUTSIDE_TEMPERATURE: 'outside_temperature',
+    ATTR_CURRENT_HUMIDITY: 'humidity',
+}
+
+class PanasonicClimateSensor(CoordinatorEntity, SensorEntity, RestoreEntity):
     _attr_has_entity_name = True
     """Representation of a Sensor."""
 
@@ -98,6 +105,31 @@ class PanasonicClimateSensor(CoordinatorEntity, SensorEntity):
             self.coordinator.last_update_success
             and self._appliance_id in self.coordinator.data["appliances"]
         )
+
+    @property
+    def _sample_name(self):
+        """Library name of the averaged value, or None."""
+        return SAMPLE_NAMES.get(self._device_attribute)
+
+    async def async_added_to_hass(self):
+        """Put the readings from before a restart back into the average."""
+        await super().async_added_to_hass()
+        if self._sample_name is None:
+            return
+        extra = await self.async_get_last_extra_data()
+        if extra is None:
+            return
+        state = extra.as_dict().get(SAMPLES_STATE_KEY)
+        if state and self._api.restore_samples(self._sample_name, state):
+            self.async_write_ha_state()
+
+    @property
+    def extra_restore_state_data(self):
+        """Store the recent readings of the averaged value."""
+        if self._sample_name is None:
+            return None
+        return RestoredExtraData({
+            SAMPLES_STATE_KEY: self._api.get_samples_state(self._sample_name)})
 
     def get(self, key):
         """Retrieve device settings from API library cache."""

@@ -217,3 +217,26 @@ async def test_climate_uses_home_assistant_attributes(hass):
     for key in ("hvac_modes", "min_temp", "max_temp", "current_temperature",
                 "temperature", "fan_modes", "swing_modes"):
         assert key in climate.attributes, key
+
+
+async def test_temperature_average_survives_restart(hass):
+    """Readings saved before a restart go back into the average."""
+    import datetime
+    from homeassistant.core import State
+    from pytest_homeassistant_custom_component.common import (
+        mock_restore_cache_with_extra_data)
+    api, _ = make_api()
+    entry = MockConfigEntry(domain=DOMAIN, data={"mode": "local"},
+                            options={"control": "lan"}, unique_id="local")
+    entry.add_to_hass(hass)
+    saved = {"samples_state": {"time": datetime.datetime.now().isoformat(),
+                               "samples": [30, 30, 30]}}
+    mock_restore_cache_with_extra_data(hass, [
+        (State("sensor.livingroom_inside_temperature", "30.0"), saved)])
+    with patch("custom_components.panasmart.PanaSmart", return_value=api):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    appliance = api.appliances[0]
+    recent = list(appliance.samples['inside_temperature'])
+    assert recent[:3] == [30, 30, 30]
+    assert len(recent) >= 4
