@@ -8,7 +8,9 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.selector import SelectSelector, SelectSelectorConfig
+from homeassistant.helpers.selector import (
+    SelectSelector, SelectSelectorConfig, TextSelector, TextSelectorConfig,
+    TextSelectorType)
 
 from .const import (
     CONF_CONTROL, CONF_MANUAL, CONF_MODE, CONTROL_HYBRID, CONTROL_LAN,
@@ -21,12 +23,14 @@ from pypanasmart import (
 _LOGGER = logging.getLogger(__name__)
 
 INTERVAL = vol.All(vol.Coerce(int), vol.Range(min=10, max=300))
+PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 
 async def async_sign_in(hass, username, password, host=DEFAULT_HOST):
     """Sign in and return the API with its appliances. Raises AuthError or
     CannotConnect."""
-    api = PanaSmart()
+    # Always check the credentials from the form.
+    api = PanaSmart(token_path=None)
     await api.async_login(username, password,
                           async_get_clientsession(hass), host)
     return api
@@ -87,8 +91,8 @@ class PanaSMARTConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 except CannotConnect:
                     errors['base'] = 'cannot_connect'
                 except Exception:  # noqa: BLE001
-                    _LOGGER.exception('Unexpected error signing in')
-                    errors['base'] = 'unknown'
+                    _LOGGER.error('Unexpected error signing in')
+                    errors['base'] = 'cannot_connect'
                 else:
                     self._data = {CONF_MODE: MODE_CLOUD, CONF_USERNAME: username,
                                   CONF_PASSWORD: password, CONF_HOST: DEFAULT_HOST}
@@ -97,7 +101,7 @@ class PanaSMARTConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             step_id='user',
             data_schema=vol.Schema({
                 vol.Optional(CONF_USERNAME): str,
-                vol.Optional(CONF_PASSWORD): str,
+                vol.Optional(CONF_PASSWORD): PASSWORD,
                 vol.Optional(CONF_MANUAL, default=False): bool,
             }),
             errors=errors,
@@ -112,7 +116,7 @@ class PanaSMARTConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             try:
                 await self._api.async_init_local_only()
             except Exception:  # noqa: BLE001
-                _LOGGER.exception('LAN scan failed')
+                _LOGGER.error('LAN scan failed')
         choices = appliance_choices(self._api)
         if not choices:
             return self.async_abort(reason='no_devices_found')
@@ -141,7 +145,7 @@ class PanaSMARTConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             try:
                 await self._api.async_setup_local(scan=True)
             except Exception:  # noqa: BLE001
-                _LOGGER.exception('LAN scan failed')
+                _LOGGER.error('LAN scan failed')
             return self.async_show_form(
                 step_id='local',
                 data_schema=vol.Schema({
@@ -194,12 +198,18 @@ class PanaSMARTConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors['base'] = 'invalid_auth'
             except CannotConnect:
                 errors['base'] = 'cannot_connect'
+            except Exception:  # noqa: BLE001
+                _LOGGER.error('Unexpected error signing in')
+                errors['base'] = 'cannot_connect'
             else:
-                return self.async_update_reload_and_abort(
-                    entry, data_updates={CONF_PASSWORD: user_input[CONF_PASSWORD]})
+                updates = {CONF_PASSWORD: user_input[CONF_PASSWORD]}
+                if entry.update_listeners and entry.data.get(CONF_PASSWORD) != user_input[CONF_PASSWORD]:
+                    # The loaded entry already schedules a reload when its data changes.
+                    return self.async_update_and_abort(entry, data_updates=updates)
+                return self.async_update_reload_and_abort(entry, data_updates=updates)
         return self.async_show_form(
             step_id='reauth_confirm',
-            data_schema=vol.Schema({vol.Required(CONF_PASSWORD): str}),
+            data_schema=vol.Schema({vol.Required(CONF_PASSWORD): PASSWORD}),
             description_placeholders={'username': entry.data[CONF_USERNAME]},
             errors=errors,
         )

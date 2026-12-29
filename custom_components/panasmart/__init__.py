@@ -51,10 +51,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await pana_api.async_login(
                 conf[CONF_USERNAME], conf[CONF_PASSWORD],
                 async_get_clientsession(hass), conf.get(CONF_HOST, 'ems2.panasonic.com.tw'))
-        except AuthError as err:
-            raise ConfigEntryAuthFailed(str(err)) from err
-        except CannotConnect as err:
-            raise ConfigEntryNotReady(str(err)) from err
+        except AuthError:
+            raise ConfigEntryAuthFailed from None
+        except CannotConnect:
+            raise ConfigEntryNotReady from None
         pana_api.set_cloud_control(entry.options.get(CONF_CONTROL) != CONTROL_LAN)
     hass.data.setdefault(DOMAIN, {})
 
@@ -131,19 +131,18 @@ class PanasonicDataUpdateCoordinator(DataUpdateCoordinator):
             try:
                 await self.api.async_maintain_local()
             except Exception:
-                _LOGGER.exception("Looking up Panasonic modules on the LAN failed.")
+                _LOGGER.error("Looking up Panasonic modules on the LAN failed.")
         try:
             await self._async_update_status(force)
-        except Exception as err:
-            raise UpdateFailed(f"PanaSMART update failed: {err}") from err
+        except Exception:
+            raise UpdateFailed("PanaSMART update failed.") from None
         # The library decides where energy comes from (the module's counter,
         # or the cloud log at most every 5 minutes).
         for appliance in self.api.get_all_appliances() or []:
             try:
                 await appliance.async_update_energy()
             except Exception:
-                _LOGGER.exception("Energy update failed for %s.",
-                                  appliance.get_name())
+                _LOGGER.error("Energy update failed.")
         self._force_next_update = False
 
         return {

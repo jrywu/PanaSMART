@@ -11,22 +11,22 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.panasmart.const import DOMAIN
 from pypanasmart import (
     catalog, local, PanaSmart)
-from fixtures import LIVING_AC_ALL, WORKBENCH, FakeModule, body, reg
+from fixtures import AC_ALL, AC_REGISTER, FakeModule, body, reg
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
 
 def make_api():
     api = PanaSmart()
-    register = reg(WORKBENCH)
-    module = FakeModule(local.parse_all_states(local.parse_reply(body(LIVING_AC_ALL))),
+    register = reg(AC_REGISTER)
+    module = FakeModule(local.parse_all_states(local.parse_reply(body(AC_ALL))),
                         register)
 
     async def init_local_only(networks=None, names=None):
         from pypanasmart.PanasonicAppliance import (
             PanasonicAppliance)
-        dev = catalog.device_from_scan({'host': '192.168.21.193', 'mac': '02a0b0000004',
-                                        'register': register}, 'LivingRoom')
+        dev = catalog.device_from_scan({'host': '192.0.2.13', 'mac': '02a0b0000004',
+                                        'register': register}, 'TestAC')
         api.core.local_modules[dev['GWID']] = module
         appliance = PanasonicAppliance(dev, api.core)
         appliance.set_register(register)
@@ -64,7 +64,7 @@ async def test_feature_entities(hass):
         assert f"{gid}.{key}" in ids, key
 
     econavi = ids[f"{gid}.econavi"]
-    assert econavi.startswith("switch.livingroom_")
+    assert econavi.startswith("switch.testac_")
     assert hass.states.get(econavi).state == "off"
     assert hass.states.get(ids[f"{gid}.filter_alert"]).state == "on"
     assert hass.states.get(ids[f"{gid}.beeper"]).state == "off"
@@ -72,10 +72,10 @@ async def test_feature_entities(hass):
     assert hass.states.get(ids[f"{gid}.display"]).attributes["options"] == [
         "bright", "dim", "off", "auto"]
     energy = ids[f"{gid}.energy_kwh"]
-    assert energy == "sensor.livingroom_energy"
-    assert hass.states.get(energy).attributes["friendly_name"] == "LivingRoom Energy"
+    assert energy == "sensor.testac_energy"
+    assert hass.states.get(energy).attributes["friendly_name"] == "TestAC Energy"
     inside = ids[f"{gid}.attr_inside_temperature"]
-    assert hass.states.get(inside).attributes["friendly_name"] == "LivingRoom Inside temperature"
+    assert hass.states.get(inside).attributes["friendly_name"] == "TestAC Inside temperature"
 
     await hass.services.async_call("switch", "turn_on", {"entity_id": econavi},
                                    blocking=True)
@@ -111,10 +111,10 @@ async def test_traditional_chinese_names(hass):
 
     def name(key):
         return hass.states.get(ids[f"{gid}.{key}"]).attributes["friendly_name"]
-    assert name("energy_kwh") == "LivingRoom 累積用電量"
-    assert name("attr_inside_temperature") == "LivingRoom 室內溫度"
-    assert name("filter_alert") == "LivingRoom 濾網清洗通知"
-    assert name("display") == "LivingRoom 顯示"
+    assert name("energy_kwh") == "TestAC 累積用電量"
+    assert name("attr_inside_temperature") == "TestAC 室內溫度"
+    assert name("filter_alert") == "TestAC 濾網清洗通知"
+    assert name("display") == "TestAC 顯示"
 
 
 async def test_temperature_is_rounded(hass):
@@ -213,7 +213,7 @@ async def test_climate_uses_home_assistant_attributes(hass):
     with patch("custom_components.panasmart.PanaSmart", return_value=api):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
-    climate = hass.states.get("climate.livingroom")
+    climate = hass.states.get("climate.testac")
     for key in ("hvac_modes", "min_temp", "max_temp", "current_temperature",
                 "temperature", "fan_modes", "swing_modes"):
         assert key in climate.attributes, key
@@ -232,7 +232,7 @@ async def test_temperature_average_survives_restart(hass):
     saved = {"samples_state": {"time": datetime.datetime.now().isoformat(),
                                "samples": [30, 30, 30]}}
     mock_restore_cache_with_extra_data(hass, [
-        (State("sensor.livingroom_inside_temperature", "30.0"), saved)])
+        (State("sensor.testac_inside_temperature", "30.0"), saved)])
     with patch("custom_components.panasmart.PanaSmart", return_value=api):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()

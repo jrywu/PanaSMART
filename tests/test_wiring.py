@@ -33,21 +33,21 @@ def no_real_scan(monkeypatch):
 
 
 ARP = """IP address       HW type     Flags       HW address            Mask     Device
-192.168.21.189   0x1         0x2         02:a0:b0:00:00:01     *        enp0s19
-192.168.21.194   0x1         0x2         02:a0:b0:00:00:03     *        enp0s19
-192.168.21.50    0x1         0x0         00:00:00:00:00:00     *        enp0s19
+192.0.2.11   0x1         0x2         02:a0:b0:00:00:01     *        eth1
+192.0.2.14   0x1         0x2         02:a0:b0:00:00:03     *        eth1
+192.0.2.50    0x1         0x0         00:00:00:00:00:00     *        eth1
 """
 
 
 def test_parse_local_hosts():
-    assert parse_local_hosts('DehumiStudio = 192.168.21.189,\n02a0b0000003=192.168.21.194, junk') == {
-        'DehumiStudio': '192.168.21.189', '02a0b0000003': '192.168.21.194'}
+    assert parse_local_hosts('DryerA = 192.0.2.11,\n02a0b0000003=192.0.2.14, junk') == {
+        'DryerA': '192.0.2.11', '02a0b0000003': '192.0.2.14'}
     assert parse_local_hosts('') == {}
 
 
 def test_parse_arp():
-    assert local.parse_arp_table(ARP) == {'02a0b0000001': '192.168.21.189',
-                                          '02a0b0000003': '192.168.21.194'}
+    assert local.parse_arp_table(ARP) == {'02a0b0000001': '192.0.2.11',
+                                          '02a0b0000003': '192.0.2.14'}
 
 
 def FakeApi(appliances, c):
@@ -70,36 +70,36 @@ def make(gwid, name):
 
 
 def test_resolve_local(monkeypatch):
-    c, studio = make('02a0b0000001', 'DehumiStudio')
-    living = PanasonicAppliance({**studio.device, 'GWID': '02a0b0000003', 'NickName': 'DehumiLiving'}, c)
+    c, studio = make('02a0b0000001', 'DryerA')
+    living = PanasonicAppliance({**studio.device, 'GWID': '02a0b0000003', 'NickName': 'DryerB'}, c)
     other = PanasonicAppliance({**studio.device, 'GWID': 'aGVsbG8=', 'NickName': 'Other'}, c)
     coord = object.__new__(PanasonicDataUpdateCoordinator)
     coord.entry = None
     coord.hass = FakeHass()
     coord.api = FakeApi([studio, living, other], c)
     coord._local_enabled = True
-    coord._local_hosts = 'Other = 192.168.21.200'
+    coord._local_hosts = 'Other = 192.0.2.20'
     coord._local_interval = timedelta(seconds=30)
     coord.update_interval = timedelta(minutes=5)
     monkeypatch.setattr(libapi, 'read_arp_table', lambda: local.parse_arp_table(ARP))
 
     async def fake_xml(self):
-        return {'192.168.21.189': {'mac': '02a0b0000001'},
-                '192.168.21.194': {'mac': '02a0b0000003'},
-                '192.168.21.200': {'mac': 'ffffffffffff'}}[self.host]
+        return {'192.0.2.11': {'mac': '02a0b0000001'},
+                '192.0.2.14': {'mac': '02a0b0000003'},
+                '192.0.2.20': {'mac': 'ffffffffffff'}}[self.host]
     monkeypatch.setattr(local.LocalModule, 'device_xml', fake_xml)
 
     asyncio.run(coord.async_setup_local())
-    assert studio.get_local_host() == '192.168.21.189'
-    assert living.get_local_host() == '192.168.21.194'
-    assert other.get_local_host() == '192.168.21.200'   # MAC unknown: manual entry trusted
+    assert studio.get_local_host() == '192.0.2.11'
+    assert living.get_local_host() == '192.0.2.14'
+    assert other.get_local_host() == '192.0.2.20'   # MAC unknown: manual entry trusted
     assert studio.get_connection() == 'local'
     assert coord.update_interval == timedelta(seconds=30)
 
 
 def test_dehumidifier_update_through_local(monkeypatch):
-    c, studio = make('02a0b0000001', 'DehumiStudio')
-    c.set_local_host('02a0b0000001', '192.168.21.189')
+    c, studio = make('02a0b0000001', 'DryerA')
+    c.set_local_host('02a0b0000001', '192.0.2.11')
 
     async def fake_read_all(self, max_age=2.0):
         return {0x00: 1, 0x01: 6, 0x04: 4, 0x07: 57, 0x09: 0, 0x0A: 0, 0x0E: 0}
@@ -124,7 +124,7 @@ def _coord(appliances, c, **opts):
 
 
 def test_local_disabled_keeps_cloud_interval(monkeypatch):
-    c, studio = make('02a0b0000001', 'DehumiStudio')
+    c, studio = make('02a0b0000001', 'DryerA')
     monkeypatch.setattr(libapi, 'read_arp_table', lambda: local.parse_arp_table(ARP))
     coord = _coord([studio], c, enabled=False)
     asyncio.run(coord.async_setup_local())
@@ -132,7 +132,7 @@ def test_local_disabled_keeps_cloud_interval(monkeypatch):
 
 
 def test_no_module_found_keeps_cloud_interval(monkeypatch):
-    c, studio = make('02a0b0000001', 'DehumiStudio')
+    c, studio = make('02a0b0000001', 'DryerA')
     monkeypatch.setattr(libapi, 'read_arp_table', lambda: {})
     coord = _coord([studio], c)
     asyncio.run(coord.async_setup_local())
@@ -140,33 +140,33 @@ def test_no_module_found_keeps_cloud_interval(monkeypatch):
 
 
 def test_wrong_mac_at_ip_is_not_used(monkeypatch):
-    c, studio = make('02a0b0000001', 'DehumiStudio')
+    c, studio = make('02a0b0000001', 'DryerA')
     monkeypatch.setattr(libapi, 'read_arp_table', lambda: {})
 
     async def other_device(self):
         return {'mac': '02a0b0000002'}
     monkeypatch.setattr(local.LocalModule, 'device_xml', other_device)
-    coord = _coord([studio], c, hosts='DehumiStudio=192.168.21.190')
+    coord = _coord([studio], c, hosts='DryerA=192.0.2.12')
     asyncio.run(coord.async_setup_local())
     assert studio.get_local_host() is None
 
 
 def test_failing_module_is_looked_up_again(monkeypatch):
-    c, studio = make('02a0b0000001', 'DehumiStudio')
-    c.set_local_host('02a0b0000001', '192.168.21.189')
+    c, studio = make('02a0b0000001', 'DryerA')
+    c.set_local_host('02a0b0000001', '192.0.2.11')
     c.get_local_module(studio.device).failures = 3
-    monkeypatch.setattr(libapi, 'read_arp_table', lambda: {'02a0b0000001': '192.168.21.201'})
+    monkeypatch.setattr(libapi, 'read_arp_table', lambda: {'02a0b0000001': '192.0.2.21'})
 
     async def xml(self):
         return {'mac': '02a0b0000001'}
     monkeypatch.setattr(local.LocalModule, 'device_xml', xml)
     coord = _coord([studio], c)
     asyncio.run(coord.api.async_resolve_local())
-    assert studio.get_local_host() == '192.168.21.201' and studio.get_connection() == 'local'
+    assert studio.get_local_host() == '192.0.2.21' and studio.get_connection() == 'local'
 
 
 def test_energy_comes_from_the_library_each_refresh(monkeypatch):
-    c, studio = make('02a0b0000001', 'DehumiStudio')
+    c, studio = make('02a0b0000001', 'DryerA')
     coord = _coord([studio], c)
     coord._force_next_update = False
     calls = {'status': 0, 'energy': 0}
@@ -186,7 +186,7 @@ def test_energy_comes_from_the_library_each_refresh(monkeypatch):
 
 
 def test_energy_failure_does_not_fail_the_refresh(monkeypatch):
-    c, studio = make('02a0b0000001', 'DehumiStudio')
+    c, studio = make('02a0b0000001', 'DryerA')
     coord = _coord([studio], c)
     coord._force_next_update = False
 
@@ -212,7 +212,7 @@ def test_energy_sensor_reads_library_and_stores_meter_state():
     import json
     from types import SimpleNamespace
     from custom_components.panasmart import sensor as sensor_mod
-    c, living = make('02a0b0000003', 'DehumiLiving')
+    c, living = make('02a0b0000003', 'DryerB')
     t = datetime(2026, 12, 19, 10, 0)
     living.energy.update_counter(7469, t)
     living.energy.update_counter(7472, t + timedelta(minutes=1))
@@ -227,14 +227,14 @@ def test_energy_sensor_reads_library_and_stores_meter_state():
     assert stored['native_value'] == living.get_energy_kwh()
     state = stored[sensor_mod.METER_STATE_KEY]
     assert state['counter'] == 7472
-    c2, again = make('02a0b0000003', 'DehumiLiving')
+    c2, again = make('02a0b0000003', 'DryerB')
     assert again.restore_energy(stored['native_value'], state)
     again.energy.update_counter(7480, t + timedelta(hours=2))
     assert again.get_energy_kwh() == round(living.get_energy_kwh() + 0.8, 3)
 
 
 def test_maintain_local_rescans_only_every_ten_minutes(monkeypatch):
-    c, studio = make('02a0b0000001', 'DehumiStudio')
+    c, studio = make('02a0b0000001', 'DryerA')
     api = FakeApi([studio], c)
     calls = []
 
@@ -254,7 +254,7 @@ def test_entities_follow_has_entity_name_convention():
     from types import SimpleNamespace
     from custom_components.panasmart import (
         sensor as sensor_mod, binary_sensor as bs_mod, humidifier as hum_mod, fan as fan_mod)
-    c, living = make('02a0b0000003', 'DehumiLiving')
+    c, living = make('02a0b0000003', 'DryerB')
     coord = SimpleNamespace(data={'appliances': {living.get_id(): living}},
                             last_update_success=True,
                             async_add_listener=lambda *a, **k: (lambda: None))
