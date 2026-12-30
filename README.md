@@ -11,11 +11,13 @@
 
 # PanaSMART
 
-Home Assistant 的 Panasonic Smart App（IoT TW）整合套件，本地控制家電，本地連結失敗時才改走雲端。
+Home Assistant 的 Panasonic Smart App（IoT TW）整合套件。
 
 支援 CZ-T006、CZ-T007 外接模組與內建 Wi-Fi 的台灣機種。
 
-- 本地控制，幾秒內反應
+特點如下：
+
+- 本地控制家電，即時反應，本地連結失敗時才改走雲端
 - 帳號選填，可掃描本地網路加入家電
 - 支援模組回報的所有功能（ECONAVI、nanoeX、濾網提醒等）
 - 每台家電的累計用電量，可用於能源儀表板

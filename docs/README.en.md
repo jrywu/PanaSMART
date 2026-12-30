@@ -11,11 +11,13 @@
 
 # PanaSMART
 
-Home Assistant integration for the Panasonic Smart App (IoT TW). It controls appliances locally and falls back to the cloud only when the local connection fails.
+Home Assistant integration for the Panasonic Smart App (IoT TW).
 
 Works with Taiwan models that use the CZ-T006 or CZ-T007 module or built-in Wi-Fi.
 
-- Local control that responds within seconds
+Features:
+
+- Local control of appliances with an immediate response. PanaSMART uses the cloud only when the local connection fails
 - Optional account. PanaSMART finds appliances by scanning the local network
 - Every feature the module reports (ECONAVI, nanoeX, filter alert and more)
 - Cumulative energy per appliance, ready for the Energy dashboard
